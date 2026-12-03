@@ -963,10 +963,20 @@
     if (!forceReplay && (!st.bootIntro || window.__AGY_BOOT_PLAYED__)) {
       return;
     }
-    window.__AGY_BOOT_PLAYED__ = true;
     loadLazyModule('boot')
-      .then((fn) => { if (typeof fn === 'function') fn(window.__AGY_INTERNAL__, forceReplay); })
-      .catch(() => {
+      .then((fn) => {
+        if (!forceReplay && (!getState().bootIntro || window.__AGY_BOOT_PLAYED__)) {
+          return;
+        }
+        if (typeof fn !== 'function') {
+          throw new Error('Boot lazy module did not export a function');
+        }
+        fn(window.__AGY_INTERNAL__, forceReplay);
+        window.__AGY_BOOT_PLAYED__ = true;
+      })
+      .catch((err) => {
+        window.__AGY_BOOT_ERR__ = String((err && err.stack) || err || 'unknown');
+        teardownBootOverlay();
         window.__AGY_BOOT_FINISHED__ = true;
         scheduleRevealWhenReady(true);
       });
