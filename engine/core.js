@@ -1753,7 +1753,7 @@
       .agy-shell [data-testid="sidebar-navigation-items"] {
         padding-bottom: 6px !important;
       }
-      .agy-shell [data-agy-usage-card="1"] {
+      [data-agy-usage-card="1"] {
         background: ${mainTheme.aiCardBg || (isLight ? 'rgba(255, 255, 255, 0.72)' : 'rgba(12, 10, 24, 0.56)')} !important;
         border: 1px solid ${mainTheme.aiCardBorder || mainTheme.borderColor} !important;
         backdrop-filter: none !important;
@@ -1761,11 +1761,11 @@
         position: relative !important;
         z-index: 1 !important;
       }
-      .agy-shell [data-agy-usage-card="1"] > div,
-      .agy-shell [data-agy-usage-card="1"] [class*="bg-card"],
-      .agy-shell [data-agy-usage-card="1"] [class*="bg-background"],
-      .agy-shell [data-agy-usage-card="1"] [class*="bg-popover"],
-      .agy-shell [data-agy-usage-card="1"] [class*="bg-sidebar"] {
+      [data-agy-usage-card="1"] > div,
+      [data-agy-usage-card="1"] [class*="bg-card"],
+      [data-agy-usage-card="1"] [class*="bg-background"],
+      [data-agy-usage-card="1"] [class*="bg-popover"],
+      [data-agy-usage-card="1"] [class*="bg-sidebar"] {
         background-color: transparent !important;
       }
       .agy-shell > #agy-live-bg-layer,
@@ -1977,24 +1977,54 @@
   function injectMainSidebarButton() {
     if (document.getElementById('agy-custom-theme-sidebar-btn')) return;
 
+    const ANCHOR_LABELS = ['Plugins', 'Customizations', 'Automations'];
+    const findAnchorIn = (root) => {
+      if (!root) return null;
+      const spans = Array.from(root.querySelectorAll('span, a, button'));
+      for (let i = 0; i < ANCHOR_LABELS.length; i++) {
+        const label = ANCHOR_LABELS[i];
+        const hit = spans.find((el) => el.children.length === 0 && el.textContent?.trim() === label);
+        if (hit) return hit;
+      }
+      return null;
+    };
+
     const navRoot = document.querySelector('[data-testid="sidebar-navigation-items"]');
-    let customSpan = null;
-    if (navRoot) {
-      customSpan = Array.from(navRoot.querySelectorAll('span')).find(s => s.textContent?.trim() === 'Customizations') || null;
-    }
-    if (!customSpan) {
-      const sidebars = document.querySelectorAll('.bg-sidebar');
+    let anchorEl = findAnchorIn(navRoot);
+    let insertBeforeMode = false;
+
+    if (!anchorEl) {
+      const sidebars = document.querySelectorAll('.bg-sidebar, [data-sidebar="true"], aside');
       for (let i = 0; i < sidebars.length; i++) {
-        const found = Array.from(sidebars[i].querySelectorAll('span')).find(s => s.textContent?.trim() === 'Customizations');
-        if (found) {
-          customSpan = found;
+        const hit = findAnchorIn(sidebars[i]);
+        if (hit) {
+          anchorEl = hit;
           break;
         }
       }
     }
-    if (!customSpan) return;
 
-    const row = customSpan.closest('a, button, div[role="button"], .group\\/headerbtn') || customSpan.parentElement;
+    let row = anchorEl
+      ? (anchorEl.closest('a, button, div[role="button"], .group\\/headerbtn') || anchorEl.parentElement)
+      : null;
+
+    if (!row && navRoot && navRoot.lastElementChild) {
+      row = navRoot.lastElementChild;
+    }
+
+    if (!row) {
+      const sidebars = document.querySelectorAll('.bg-sidebar, [data-sidebar="true"], aside');
+      for (let i = 0; i < sidebars.length; i++) {
+        const settingsLeaf = Array.from(sidebars[i].querySelectorAll('span, button, a'))
+          .find((el) => el.children.length === 0 && el.textContent?.trim() === 'Settings');
+        if (settingsLeaf) {
+          row = settingsLeaf.closest('a, button, div[role="button"]') || settingsLeaf.parentElement;
+          insertBeforeMode = true;
+          break;
+        }
+      }
+    }
+
     if (!row || !row.parentNode) return;
 
     const btn = document.createElement('button');
@@ -2007,7 +2037,7 @@
       <span style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Custom theme</span>
     `;
 
-    row.parentNode.insertBefore(btn, row.nextSibling);
+    row.parentNode.insertBefore(btn, insertBeforeMode ? row : row.nextSibling);
 
     btn.addEventListener('click', (e) => {
       e.preventDefault();
@@ -2340,11 +2370,16 @@
     }
     window.__AGY_USAGE_CARD_EL__ = null;
     const shell = findActiveShell();
-    if (!shell) return;
-    const sidebars = shell.querySelectorAll('.bg-sidebar, [data-sidebar="true"], aside');
-    if (!sidebars.length) return;
-    for (let s = 0; s < sidebars.length; s++) {
-      const sb = sidebars[s];
+    const roots = [];
+    if (shell) {
+      shell.querySelectorAll('.bg-sidebar, [data-sidebar="true"], aside').forEach((el) => roots.push(el));
+    }
+    document.querySelectorAll('[data-radix-popper-content-wrapper], [data-slot="popover-content"], [role="dialog"]').forEach((el) => {
+      if (!el.closest('#agy-custom-theme-modal-backdrop')) roots.push(el);
+    });
+    if (!roots.length) return;
+    for (let s = 0; s < roots.length; s++) {
+      const sb = roots[s];
       const leaves = sb.querySelectorAll('div, span, p, h1, h2, h3, h4');
       for (let i = 0; i < leaves.length; i++) {
         const el = leaves[i];
@@ -2353,7 +2388,7 @@
         let cur = el.parentElement;
         let styledCard = null;
         let fallbackCard = null;
-        while (cur && cur !== sb && cur !== shell) {
+        while (cur && cur !== sb && cur !== shell && cur !== document.body) {
           if (cur.querySelector('#agy-custom-theme-sidebar-btn, [data-testid="sidebar-navigation-items"]')) {
             break;
           }
