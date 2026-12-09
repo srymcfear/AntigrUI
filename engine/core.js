@@ -327,7 +327,7 @@
     const explicitMode = (storedMode === 'video' || storedMode === 'image')
       ? storedMode
       : ((init.wpMode === 'video' || init.wpMode === 'image') ? init.wpMode : '');
-    const customVideo = explicitCustomVideo || (explicitMode !== 'image' && savedVideos.length > 0 ? savedVideos[0].url : '');
+    const customVideo = explicitCustomVideo || (!activeThObj.wallpaperVideo && explicitMode !== 'image' && savedVideos.length > 0 ? savedVideos[0].url : '');
     const hasVideoSource = Boolean(activeThObj.wallpaperVideo || customVideo);
     const hasImageSource = Boolean(customWp || activeThObj.wallpaper);
     const wpMode = (explicitMode === 'image' && hasImageSource)
@@ -966,7 +966,8 @@
   window.__ANTIGRAVITY_REPLAY_BOOT__ = () => mountBootSequence(true);
 
   function ensureCustomFonts() {
-    if (document.getElementById('agy-greeting-font-style')) return;
+    let fontEl = document.getElementById('agy-greeting-font-style');
+    if (fontEl && fontEl.dataset.agyFontVer === BUILD_VER) return;
     const host = document.head || document.documentElement;
     if (!host) return;
     const VI_RANGE = 'U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB';
@@ -988,10 +989,13 @@
     [400, 500, 600, 700].forEach((w) => {
       pushFamily('AgyFearTech', w, `techFont${w}`, `chakra-${w}`);
     });
-    const fontEl = document.createElement('style');
-    fontEl.id = 'agy-greeting-font-style';
+    if (!fontEl) {
+      fontEl = document.createElement('style');
+      fontEl.id = 'agy-greeting-font-style';
+      host.appendChild(fontEl);
+    }
+    fontEl.dataset.agyFontVer = BUILD_VER;
     fontEl.textContent = faces.join('\n');
-    host.appendChild(fontEl);
   }
 
   function applyTheme(overrides = {}, opts = {}) {

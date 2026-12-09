@@ -224,20 +224,18 @@ pub fn print_status(paths: &AppPaths) {
 }
 
 pub fn install(paths: &AppPaths, no_startup: bool, watch_themes: bool) -> Result<()> {
-    if !paths.payload_js.is_file() {
-        println!("[install] Building dist/theme_payload.js...");
-        let rep = build_payload(&BuildOptions {
-            themes_path: paths.themes_json.clone(),
-            engine_path: paths.engine_js.clone(),
-            out_path: paths.payload_js.clone(),
-        })?;
-        println!(
-            "[install] Built {} ({:.1} KB in {} ms).",
-            rep.out_path.display(),
-            rep.size_bytes as f64 / 1024.0,
-            rep.elapsed_ms
-        );
-    }
+    println!("[install] Building dist/theme_payload.js...");
+    let rep = build_payload(&BuildOptions {
+        themes_path: paths.themes_json.clone(),
+        engine_path: paths.engine_js.clone(),
+        out_path: paths.payload_js.clone(),
+    })?;
+    println!(
+        "[install] Built {} ({:.1} KB in {} ms).",
+        rep.out_path.display(),
+        rep.size_bytes as f64 / 1024.0,
+        rep.elapsed_ms
+    );
 
     if let Some(old_pid) = stop_daemon(paths)? {
         println!("[install] Stopped previous daemon (PID {old_pid}).");
@@ -265,6 +263,13 @@ pub fn uninstall(paths: &AppPaths) -> Result<()> {
         println!("[uninstall] Stopped daemon (PID {pid}).");
     } else {
         println!("[uninstall] No running daemon found.");
+    }
+
+    for stale in ["theme_payload.js", "studio.js", "boot.js", "reveal.js"] {
+        let fp = paths.dist_dir.join(stale);
+        if fp.is_file() {
+            let _ = fs::remove_file(&fp);
+        }
     }
 
     match cleanup_open_pages() {
@@ -319,6 +324,7 @@ $StartupLnk = Join-Path $StartupDir 'AntigravityCustomTheme.lnk'
 $TaskName = {task_q}
 $TaskRegistered = $false
 try {{
+    Get-Process -Name 'agy-theme-daemon' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     $Action = New-ScheduledTaskAction -Execute {daemon_q} -Argument {args_q} -WorkingDirectory {root_q}
     $Trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
     $Settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
@@ -579,6 +585,7 @@ fn remove_autostart(paths: &AppPaths) {
         let ps = format!(
             "$ErrorActionPreference = 'SilentlyContinue'; \
              if (Get-ScheduledTask -TaskName {t} -ErrorAction SilentlyContinue) {{ Stop-ScheduledTask -TaskName {t} -ErrorAction SilentlyContinue; Unregister-ScheduledTask -TaskName {t} -Confirm:$false -ErrorAction SilentlyContinue; Write-Host '[uninstall] Removed Windows Scheduled Task: {name}' }}; \
+             Get-Process -Name 'agy-theme-daemon' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; \
              $p = Join-Path ([Environment]::GetFolderPath('Startup')) 'AntigravityCustomTheme.lnk'; \
              if (Test-Path $p) {{ Remove-Item $p -Force; Write-Host \"[uninstall] Removed Startup shortcut: $p\" }}",
             t = ps_single_quote(WIN_TASK_NAME),
