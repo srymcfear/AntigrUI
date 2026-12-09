@@ -64,6 +64,8 @@
   const STORAGE_BOOT_INTRO = 'agy_boot_intro_v3';
   const STORAGE_SKETCH_REVEAL = 'agy_sketch_reveal_v3';
   const STORAGE_TAWA_GREETING = 'agy_tawa_greeting_v3';
+  const STORAGE_USAGE_SNAPSHOT = 'agy_usage_snapshot_v1';
+  const STORAGE_USAGE_COLLAPSED = 'agy_usage_collapsed_v1';
   const GREETING_RX = /^(?:Hey\s+[^,]{1,40},\s+what\s+should\s+we\s+build\s+today\??|Good\s+to\s+see\s+you,\s+[^.]{1,40}\.\s+What'?s\s+next\??|What\s+(?:should|are)\s+we\s+build(?:ing)?\s+today\??|Welcome\s+back[,.!\s]+[^.!?]{0,40}(?:[.!?]\s*(?:Where\s+should\s+we\s+pick\s+up|What'?s\s+next|What\s+should\s+we\s+build)[^.!?]{0,40}[.!?]?)?|Where\s+should\s+we\s+pick\s+up\??|Ready\s+(?:to\s+build|when\s+you\s+are)[,.!\s]*.*)$/i;
 
   const CHECK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
@@ -1768,6 +1770,109 @@
       [data-agy-usage-card="1"] [class*="bg-sidebar"] {
         background-color: transparent !important;
       }
+      #agy-sidebar-usage-widget {
+        background: ${mainTheme.aiCardBg || (isLight ? 'rgba(255, 255, 255, 0.72)' : 'rgba(10, 12, 26, 0.64)')} !important;
+        border: 1px solid ${mainTheme.aiCardBorder || mainTheme.borderColor} !important;
+        border-radius: 12px !important;
+        padding: 9px 11px !important;
+        margin: 6px 8px 6px 8px !important;
+        flex-shrink: 0 !important;
+        position: relative !important;
+        z-index: 2 !important;
+        color: ${isLight ? '#0f172a' : '#e2e8f0'} !important;
+        backdrop-filter: none !important;
+        transition: border-color 0.16s ease, background-color 0.16s ease !important;
+        user-select: none !important;
+        box-sizing: border-box !important;
+      }
+      #agy-sidebar-usage-widget:hover {
+        border-color: ${mainTheme.primary} !important;
+      }
+      #agy-sidebar-usage-widget .agy-uw-hdr {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        cursor: pointer;
+      }
+      #agy-sidebar-usage-widget .agy-uw-title {
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: ${mainTheme.primary};
+      }
+      #agy-sidebar-usage-widget .agy-uw-actions {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      #agy-sidebar-usage-widget .agy-uw-meta {
+        font-size: 10px;
+        color: ${isLight ? '#64748b' : '#94a3b8'};
+      }
+      #agy-sidebar-usage-widget .agy-uw-btn {
+        background: transparent;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 6px;
+        color: ${isLight ? '#334155' : '#cbd5e1'};
+        font-size: 10px;
+        line-height: 1;
+        padding: 2px 5px;
+        cursor: pointer;
+      }
+      #agy-sidebar-usage-widget .agy-uw-btn:hover {
+        border-color: ${mainTheme.primary};
+        color: #ffffff;
+      }
+      #agy-sidebar-usage-widget .agy-uw-body {
+        margin-top: 7px;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        cursor: pointer;
+      }
+      #agy-sidebar-usage-widget .agy-uw-group {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding-top: 6px;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+      }
+      #agy-sidebar-usage-widget .agy-uw-group:first-child {
+        padding-top: 0;
+        border-top: none;
+      }
+      #agy-sidebar-usage-widget .agy-uw-gname {
+        font-size: 11.5px;
+        font-weight: 600;
+        color: ${isLight ? '#0f172a' : '#f8fafc'};
+      }
+      #agy-sidebar-usage-widget .agy-uw-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        font-size: 11px;
+        line-height: 1.25;
+      }
+      #agy-sidebar-usage-widget .agy-uw-sub {
+        font-size: 10px;
+        color: ${isLight ? '#64748b' : '#94a3b8'};
+      }
+      #agy-sidebar-usage-widget .agy-uw-right {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        flex-shrink: 0;
+        font-size: 10.5px;
+        font-variant-numeric: tabular-nums;
+      }
+      #agy-sidebar-usage-widget .agy-uw-empty {
+        font-size: 11px;
+        line-height: 1.35;
+        color: ${isLight ? '#475569' : '#94a3b8'};
+      }
       .agy-shell > #agy-live-bg-layer,
       #agy-live-bg-layer {
         display: block !important;
@@ -1930,6 +2035,12 @@
     if (fontStyleEl) fontStyleEl.remove();
     const navBtn = document.getElementById('agy-custom-theme-sidebar-btn');
     if (navBtn) navBtn.remove();
+    const usageWidget = document.getElementById('agy-sidebar-usage-widget');
+    if (usageWidget) usageWidget.remove();
+    if (window.__AGY_USAGE_OPEN_TIMER__) {
+      clearInterval(window.__AGY_USAGE_OPEN_TIMER__);
+      window.__AGY_USAGE_OPEN_TIMER__ = null;
+    }
     const settingsBtn = document.getElementById('agy-custom-theme-settings-btn');
     if (settingsBtn) settingsBtn.remove();
     const modal = document.getElementById('agy-custom-theme-modal-backdrop');
@@ -2416,6 +2527,331 @@
     }
   }
 
+  function readUsageSnapshot() {
+    try {
+      const raw = localStorage.getItem(STORAGE_USAGE_SNAPSHOT);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.groups) && parsed.groups.length > 0) {
+        return parsed;
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function parseUsageSnapshotFromText(rawText) {
+    if (!rawText) return [];
+    const lines = String(rawText)
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0 && s.length <= 120);
+    if (!lines.length) return [];
+
+    const PCT_RX = /(\d{1,3})\s*%\s*(left|remaining|used)?/i;
+    const LIMIT_RX = /^(weekly|daily|monthly|hourly|5h|24h|session|quota|credit|request)[\w\s-]{0,24}$/i;
+    const RESET_RX = /^resets?\s+in\b/i;
+    const SKIP_HEADING_RX = /^(usage|close|refresh|upgrade|manage|settings|plan|billing|learn more)$/i;
+
+    const groups = [];
+    let curGroup = null;
+    let pendingRow = null;
+
+    const ensureGroup = (title) => {
+      if (!curGroup || (title && curGroup.title !== title)) {
+        curGroup = { title: title || 'Quota', items: [] };
+        groups.push(curGroup);
+      }
+      return curGroup;
+    };
+
+    const flushPending = () => {
+      if (pendingRow && pendingRow.pct !== null) {
+        ensureGroup(curGroup ? curGroup.title : 'Quota').items.push(pendingRow);
+      }
+      pendingRow = null;
+    };
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (SKIP_HEADING_RX.test(line)) continue;
+
+      if (RESET_RX.test(line)) {
+        if (pendingRow) {
+          pendingRow.reset = line;
+        } else if (curGroup && curGroup.items.length > 0 && !curGroup.items[curGroup.items.length - 1].reset) {
+          curGroup.items[curGroup.items.length - 1].reset = line;
+        }
+        continue;
+      }
+
+      const pctMatch = line.match(PCT_RX);
+      if (pctMatch) {
+        const rawNum = Math.max(0, Math.min(100, parseInt(pctMatch[1], 10)));
+        const isUsed = String(pctMatch[2] || '').toLowerCase() === 'used';
+        const leftPct = isUsed ? (100 - rawNum) : rawNum;
+        const pctLabel = pctMatch[0].trim();
+        const beforePct = line.slice(0, pctMatch.index).trim();
+        if (beforePct && beforePct.length >= 2) {
+          flushPending();
+          ensureGroup(curGroup ? curGroup.title : 'Quota').items.push({
+            label: beforePct,
+            pct: leftPct,
+            pctText: pctLabel,
+            reset: ''
+          });
+        } else if (pendingRow) {
+          pendingRow.pct = leftPct;
+          pendingRow.pctText = pctLabel;
+          flushPending();
+        } else {
+          ensureGroup(curGroup ? curGroup.title : 'Quota').items.push({
+            label: 'Limit',
+            pct: leftPct,
+            pctText: pctLabel,
+            reset: ''
+          });
+        }
+        continue;
+      }
+
+      if (LIMIT_RX.test(line)) {
+        flushPending();
+        pendingRow = { label: line, pct: null, pctText: '', reset: '' };
+        continue;
+      }
+
+      const next1 = lines[i + 1] || '';
+      const next2 = lines[i + 2] || '';
+      if (LIMIT_RX.test(next1) || PCT_RX.test(next1) || LIMIT_RX.test(next2)) {
+        flushPending();
+        curGroup = { title: line, items: [] };
+        groups.push(curGroup);
+      }
+    }
+    flushPending();
+
+    return groups.filter((g) => g.items.length > 0).slice(0, 6);
+  }
+
+  function formatUsageAge(ts) {
+    if (!ts) return '';
+    const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+    if (diffSec < 60) return 'vừa xong';
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return `${diffMin}m`;
+    const diffHr = Math.floor(diffMin / 60);
+    return `${diffHr}h`;
+  }
+
+  function buildUsageRingSvg(pct) {
+    const p = Math.max(0, Math.min(100, Number(pct) || 0));
+    const r = 6.5;
+    const c = 2 * Math.PI * r;
+    const offset = c * (1 - p / 100);
+    const stroke = p >= 50 ? '#4ade80' : (p >= 20 ? '#fbbf24' : '#f43f8e');
+    return `<svg width="16" height="16" viewBox="0 0 18 18" style="transform:rotate(-90deg);flex-shrink:0;"><circle cx="9" cy="9" r="${r}" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="2.1"/><circle cx="9" cy="9" r="${r}" fill="none" stroke="${stroke}" stroke-width="2.1" stroke-linecap="round" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}"/></svg>`;
+  }
+
+  function renderSidebarUsageWidget(widgetEl) {
+    const el = widgetEl || document.getElementById('agy-sidebar-usage-widget');
+    if (!el) return;
+    const collapsed = localStorage.getItem(STORAGE_USAGE_COLLAPSED) === '1';
+    const snap = readUsageSnapshot();
+    const age = snap ? formatUsageAge(snap.updatedAt) : '';
+    let bodyHtml = '';
+    if (!collapsed) {
+      if (snap && snap.groups && snap.groups.length > 0) {
+        bodyHtml = `<div class="agy-uw-body" title="Bấm để mở Usage & cập nhật mới nhất">${snap.groups.map((g) => `
+          <div class="agy-uw-group">
+            <div class="agy-uw-gname">${escapeHtml(g.title)}</div>
+            ${g.items.map((it) => `
+              <div class="agy-uw-row">
+                <div>
+                  <div>${escapeHtml(it.label)}</div>
+                  ${it.reset ? `<div class="agy-uw-sub">${escapeHtml(it.reset)}</div>` : ''}
+                </div>
+                <div class="agy-uw-right">
+                  <span>${escapeHtml(it.pctText || `${it.pct}%`)}</span>
+                  ${buildUsageRingSvg(it.pct)}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `).join('')}</div>`;
+      } else {
+        bodyHtml = `<div class="agy-uw-body" title="Bấm để mở bảng Usage của Antigravity"><div class="agy-uw-empty">Bấm để mở Usage trong Settings &amp; tự đồng bộ hạn mức lên đây.</div></div>`;
+      }
+    }
+    el.innerHTML = `
+      <div class="agy-uw-hdr">
+        <span class="agy-uw-title">Usage</span>
+        <div class="agy-uw-actions">
+          ${age ? `<span class="agy-uw-meta">${escapeHtml(age)}</span>` : ''}
+          <button type="button" class="agy-uw-btn agy-uw-open" title="Mở & đồng bộ Usage">↻</button>
+          <button type="button" class="agy-uw-btn agy-uw-toggle" title="${collapsed ? 'Mở rộng' : 'Thu gọn'}">${collapsed ? '▴' : '▾'}</button>
+        </div>
+      </div>
+      ${bodyHtml}
+    `;
+  }
+
+  function findSidebarSettingsRow() {
+    const shell = findActiveShell();
+    const sidebars = shell
+      ? shell.querySelectorAll('.bg-sidebar, [data-sidebar="true"], aside')
+      : document.querySelectorAll('.bg-sidebar, [data-sidebar="true"], aside');
+    for (let s = 0; s < sidebars.length; s++) {
+      const sb = sidebars[s];
+      const leaves = sb.querySelectorAll('span, button, a, div');
+      for (let i = leaves.length - 1; i >= 0; i--) {
+        const el = leaves[i];
+        if (el.children.length > 0) continue;
+        if (el.closest('#agy-sidebar-usage-widget, #agy-custom-theme-modal-backdrop')) continue;
+        if ((el.textContent || '').trim() === 'Settings') {
+          const btn = el.closest('a, button, div[role="button"]') || el.parentElement;
+          if (btn) return { sb, btn };
+        }
+      }
+    }
+    return null;
+  }
+
+  function openNativeUsagePanel() {
+    if (window.__AGY_USAGE_OPEN_TIMER__) {
+      clearInterval(window.__AGY_USAGE_OPEN_TIMER__);
+      window.__AGY_USAGE_OPEN_TIMER__ = null;
+    }
+    const USAGE_TAB_RX = /^(usage|models|quota|plan|billing|subscription)$/i;
+    const findUsageTrigger = (root) => {
+      if (!root) return null;
+      const items = root.querySelectorAll('button, a, [role="tab"], [role="menuitem"], [role="button"]');
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        if (it.closest('#agy-sidebar-usage-widget, #agy-custom-theme-modal-backdrop')) continue;
+        const txt = (it.textContent || '').trim();
+        if (USAGE_TAB_RX.test(txt)) return it;
+      }
+      return null;
+    };
+
+    const existingModal = document.querySelector('.settings-modal-container, [role="dialog"]');
+    if (existingModal && !existingModal.closest('#agy-custom-theme-modal-backdrop')) {
+      const tab = findUsageTrigger(existingModal);
+      if (tab) {
+        tab.click();
+        setTimeout(() => captureNativeUsageSnapshot(true), 250);
+        return;
+      }
+    }
+
+    const found = findSidebarSettingsRow();
+    if (!found || !found.btn) return;
+    found.btn.click();
+
+    let attempts = 0;
+    window.__AGY_USAGE_OPEN_TIMER__ = setInterval(() => {
+      attempts += 1;
+      const modal = document.querySelector('.settings-modal-container, [role="dialog"]');
+      if (modal && !modal.closest('#agy-custom-theme-modal-backdrop')) {
+        const tab = findUsageTrigger(modal);
+        if (tab) {
+          tab.click();
+          clearInterval(window.__AGY_USAGE_OPEN_TIMER__);
+          window.__AGY_USAGE_OPEN_TIMER__ = null;
+          setTimeout(() => captureNativeUsageSnapshot(true), 280);
+          return;
+        }
+        if (USAGE_DETAIL_RX.test(modal.textContent || '')) {
+          captureNativeUsageSnapshot(true);
+          clearInterval(window.__AGY_USAGE_OPEN_TIMER__);
+          window.__AGY_USAGE_OPEN_TIMER__ = null;
+          return;
+        }
+      }
+      if (attempts >= 15) {
+        clearInterval(window.__AGY_USAGE_OPEN_TIMER__);
+        window.__AGY_USAGE_OPEN_TIMER__ = null;
+      }
+    }, 120);
+  }
+
+  function injectSidebarUsageWidget() {
+    const shell = findActiveShell();
+    const nativeInSidebar = shell && shell.querySelector('.bg-sidebar [data-agy-usage-card="1"], aside [data-agy-usage-card="1"]');
+    const existing = document.getElementById('agy-sidebar-usage-widget');
+    if (nativeInSidebar) {
+      if (existing) existing.remove();
+      return;
+    }
+    if (existing && existing.isConnected) return;
+
+    const found = findSidebarSettingsRow();
+    if (!found || !found.btn || !found.btn.parentNode) return;
+
+    let anchor = found.btn;
+    const parent = anchor.parentElement;
+    if (parent && parent !== found.sb) {
+      try {
+        const cs = window.getComputedStyle(parent);
+        if (cs.display === 'flex' && cs.flexDirection !== 'column' && cs.flexDirection !== 'column-reverse' && parent.parentNode) {
+          anchor = parent;
+        }
+      } catch (e) {}
+    }
+
+    const widget = document.createElement('div');
+    widget.id = 'agy-sidebar-usage-widget';
+    widget.addEventListener('click', (e) => {
+      const t = e.target;
+      if (t && typeof t.closest === 'function' && t.closest('.agy-uw-toggle')) {
+        e.preventDefault();
+        e.stopPropagation();
+        const next = localStorage.getItem(STORAGE_USAGE_COLLAPSED) === '1' ? '0' : '1';
+        try { localStorage.setItem(STORAGE_USAGE_COLLAPSED, next); } catch (err) {}
+        renderSidebarUsageWidget(widget);
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      openNativeUsagePanel();
+    });
+
+    anchor.parentNode.insertBefore(widget, anchor);
+    renderSidebarUsageWidget(widget);
+  }
+
+  function captureNativeUsageSnapshot(force = false) {
+    const now = Date.now();
+    if (!force && window.__AGY_LAST_USAGE_SCAN_AT__ && (now - window.__AGY_LAST_USAGE_SCAN_AT__ < 800)) {
+      return;
+    }
+    const containers = document.querySelectorAll('.settings-modal-container, [role="dialog"], [data-radix-popper-content-wrapper], [data-slot="popover-content"], [data-agy-usage-card="1"]');
+    if (!containers.length) return;
+    window.__AGY_LAST_USAGE_SCAN_AT__ = now;
+
+    for (let i = 0; i < containers.length; i++) {
+      const box = containers[i];
+      if (box.closest('#agy-custom-theme-modal-backdrop, #agy-sidebar-usage-widget')) continue;
+      const rawText = box.innerText || box.textContent || '';
+      if (!USAGE_DETAIL_RX.test(rawText) && !/\d{1,3}\s*%\s*(left|remaining)/i.test(rawText)) {
+        continue;
+      }
+      const groups = parseUsageSnapshotFromText(rawText);
+      if (groups.length > 0) {
+        const prev = readUsageSnapshot();
+        const prevKey = prev ? JSON.stringify(prev.groups) : '';
+        const nextKey = JSON.stringify(groups);
+        if (prevKey !== nextKey || !prev || (now - (prev.updatedAt || 0) > 30000)) {
+          try {
+            localStorage.setItem(STORAGE_USAGE_SNAPSHOT, JSON.stringify({ updatedAt: now, groups }));
+          } catch (e) {}
+          renderSidebarUsageWidget();
+        }
+        return;
+      }
+    }
+  }
+
   function tick(forceMetrics = false) {
     const activeShell = findActiveShell();
     if (activeShell) {
@@ -2427,6 +2863,8 @@
     injectMainSidebarButton();
     injectSettingsModalButton();
     syncSidebarUsageCard();
+    injectSidebarUsageWidget();
+    captureNativeUsageSnapshot(false);
     hookSidebarScroll();
     hookShellMetrics(forceMetrics);
     syncMarkdownTableWrappers();
@@ -2493,6 +2931,10 @@
     clearTimeout(window.__AGY_TICK_TIMER__);
     window.__AGY_TICK_TIMER__ = 0;
   }
+  if (window.__AGY_USAGE_OPEN_TIMER__) {
+    clearInterval(window.__AGY_USAGE_OPEN_TIMER__);
+    window.__AGY_USAGE_OPEN_TIMER__ = null;
+  }
   if (window.__AGY_SHELL_RO__) {
     try { window.__AGY_SHELL_RO__.disconnect(); } catch (e) {}
     window.__AGY_SHELL_RO__ = null;
@@ -2541,6 +2983,8 @@
   if (staleBackdrop) staleBackdrop.remove();
   const staleSidebarBtn = document.getElementById('agy-custom-theme-sidebar-btn');
   if (staleSidebarBtn) staleSidebarBtn.remove();
+  const staleUsageWidget = document.getElementById('agy-sidebar-usage-widget');
+  if (staleUsageWidget) staleUsageWidget.remove();
   const staleSettingsBtn = document.getElementById('agy-custom-theme-settings-btn');
   if (staleSettingsBtn) staleSettingsBtn.remove();
 
