@@ -13,10 +13,10 @@ Dự án chạy bằng **2 binary Rust native siêu nhẹ** (`agy-theme` & `agy-
 - [Tính năng nổi bật](#tính-năng-nổi-bật)
 - [Yêu cầu hệ thống & Bảo mật](#yêu-cầu-hệ-thống--bảo-mật)
 - [Hướng dẫn cài đặt cho người dùng](#hướng-dẫn-cài-đặt-cho-người-dùng)
-  - [Windows (Nhanh nhất — 1 lệnh / Click đúp)](#windows-nhanh-nhất--1-lệnh--click-đúp)
+  - [Windows (Cài Rust & Build từ GitHub)](#windows-cài-rust--build-từ-github)
   - [macOS / Linux](#macos--linux)
   - [Thêm video nền mặc định (`jinx-bg.mp4`) hoặc media tùy chỉnh](#thêm-video-nền-mặc-định-jinx-bgmp4-hoặc-media-tùy-chỉnh)
-  - [Đóng gói bản Portable `.zip` cho người dùng không cài Rust](#đóng-gói-bản-portable-zip-cho-người-dùng-không-cài-rust)
+  - [Đóng gói bản Portable `.zip` (tuỳ chọn cho máy không muốn cài Rust)](#đóng-gói-bản-portable-zip-tuỳ-chọn-cho-máy-không-muốn-cài-rust)
 - [Bảng lệnh CLI (`agy-theme`)](#bảng-lệnh-cli-agy-theme)
 - [Kiến trúc & Bảo mật cục bộ](#kiến-trúc--bảo-mật-cục-bộ)
 - [Đối chứng hiệu năng thực tế](#đối-chứng-hiệu-năng-thực-tế)
@@ -39,12 +39,13 @@ Dự án chạy bằng **2 binary Rust native siêu nhẹ** (`agy-theme` & `agy-
 - **Màn hình khởi động `JOIN FEAR` Boot HUD (Im lặng 100%):**
   - Hiệu ứng Starfield, scanline, vòng xác thực và nhận diện **`JOIN FEAR` / `FEAR-01`** nạp lười qua `engine/boot.js`.
   - Đã gỡ bỏ hoàn toàn mọi voice, file MP3 mặc định và âm thanh WebAudio beep.
-- **Thẻ `Usage` ở sidebar đồng bộ kính trong suốt & chống đè nút:**
-  - Tự động nhận diện hộp `Usage` của Antigravity bằng `syncSidebarUsageCard()` (cache `O(1)`, **0 `:has()`**, **0 live `backdrop-filter`**), phủ kính trong suốt ăn khớp theme và giữ khoảng cách an toàn không che cạnh dưới nút **Custom theme**.
+- **Widget `Usage` ngay tại sidebar (trên nút `Settings`) & đồng bộ kính trong suốt:**
+  - Hiển thị trực tiếp hộp **`Usage`** kính mờ trong suốt ngay phía trên nút **`Settings`** ở thanh bên trái (hỗ trợ thu gọn/mở rộng `▾`/`▴` và nút làm mới `↻`), **0 `:has()`**, **0 live `backdrop-filter`**.
+  - Bấm vào hộp `Usage` để mở bảng **Settings → Usage/Models** của Antigravity và tự đồng bộ hạn mức thật (`Gemini Models`, `Claude and GPT models`, `Weekly limit`, `5h limit`, `Resets in ...`) kèm vòng tròn phần trăm màu lên sidebar.
 - **Hiệu ứng vẽ nét → loang màu (`Sketch Reveal v2`):**
   - Trích xuất đường nét trực tiếp từ khung hình video hoặc ảnh nền hiện tại rồi loang màu mượt mà (nạp lười qua `engine/reveal.js`).
 - **Tùy biến toàn diện qua Theme Studio (`engine/studio.js`):**
-  - Mở trực tiếp từ nút **Custom theme** trên thanh bên trái hoặc trong Settings → Appearance.
+  - Mở trực tiếp từ nút **Custom theme** ngay dưới **Plugins** trên thanh bên trái hoặc trong Settings → Appearance.
   - Tùy chỉnh độ tối nền (**Dim**), độ mờ kính pre-baked (**Blur**), khung nhập liệu, bong bóng tin nhắn, ảnh đại diện User/Agent (tự nén WebP), danh sách câu chào riêng (Custom Greeting) và Export/Import JSON cấu hình.
 - **Tối ưu GPU & FPS tuyệt đối:**
   - **0 `:has()`** và **0 live `backdrop-filter: blur(...)`** trên toàn bộ CSS runtime.
@@ -55,7 +56,10 @@ Dự án chạy bằng **2 binary Rust native siêu nhẹ** (`agy-theme` & `agy-
 ## Yêu cầu hệ thống & Bảo mật
 
 - **Ứng dụng:** [Antigravity](https://antigravity.google/) đã cài đặt trên Windows, macOS hoặc Linux.
-- **Biên dịch từ mã nguồn:** Cần [Rust toolchain](https://rustup.rs/) (`cargo` / `rustc`). Khi đã có sẵn 2 binary trong `target/release/`, **không cần Rust, Node.js hay Python để chạy**.
+- **Công cụ cần cài để build từ GitHub:**
+  - **Git** (`git`)
+  - **Rust toolchain** (`cargo` / `rustc`, cài nhanh qua `winget` hoặc [rustup.rs](https://rustup.rs/)) — trên Windows nếu dùng toolchain MSVC mặc định cần kèm **Visual Studio C++ Build Tools** (được trình cài đặt Rustup gợi ý cài tự động).
+  - Sau khi biên dịch xong 2 binary trong `target/release/`, **không cần Node.js hay Python để chạy**.
 - **Cơ chế hoạt động & Lưu ý bảo mật:**
   - Mod hoạt động không xâm lấn thông qua cờ `--remote-debugging-port=0` của Chromium/Electron (chỉ lắng nghe trên loopback `127.0.0.1`). Vì mọi tiến trình chạy cùng tài khoản hệ điều hành có thể truy cập cổng gỡ lỗi cục bộ này, chỉ nên sử dụng trên **máy cá nhân tin cậy**.
   - **Local HTTP Media Server (`127.0.0.1:47821`)** được khóa chặt bằng token phiên ngẫu nhiên 128-bit (`X-Agy-Token`), kiểm tra `Origin` nghiêm ngặt (chặn mọi trang web bên ngoài, không dùng `CORS: *`), giới hạn whitelist phần mở rộng khi upload (`415`) và giới hạn tối đa 32 kết nối đồng thời (`503`).
@@ -64,53 +68,69 @@ Dự án chạy bằng **2 binary Rust native siêu nhẹ** (`agy-theme` & `agy-
 
 ## Hướng dẫn cài đặt cho người dùng
 
-### Windows (Nhanh nhất — 1 lệnh / Click đúp)
+### Windows (Cài Rust & Build từ GitHub)
 
-1. **Tải mã nguồn:**
-   ```powershell
-   git clone https://github.com/srymcfear/AntigraUI.git
-   cd AntigraUI
-   ```
-2. *(Tuỳ chọn)* Chép video nền động mặc định vào `themes\assets\jinx-bg.mp4` (xem thêm mục bên dưới).
-3. **Cài đặt & bật daemon nền:**
-   - **Cách A — PowerShell (1 lệnh):**
-     ```powershell
-     powershell -ExecutionPolicy Bypass -File .\scripts\install-win.ps1
-     ```
-   - **Cách B — Menu tương tác:** Click đúp tệp **`agy-theme.bat`** → bấm phím **`1`** (*Cài đặt & chạy ngầm tự động*).
+**Bước 1 — Cài đặt Rust (`cargo`) *(bỏ qua nếu máy đã cài)*:**
+Mở **PowerShell** và chạy:
+```powershell
+winget install --id Rustlang.Rustup -e
+```
+*(Hoặc tải trình cài đặt tại [rustup.rs](https://rustup.rs/) và cài theo cấu hình mặc định — nếu được hỏi cài **Visual Studio C++ Build Tools**, chọn **Yes** để có trình liên kết C++ trên Windows.)*
 
-   Lệnh `install` sẽ tự động:
-   1. Biên dịch `cargo build --release` (nếu chưa có binary trong `target\release\`).
-   2. Đóng gói `dist\theme_payload.js` và các module lazy (`studio.js`, `boot.js`, `reveal.js`).
-   3. Gắn cờ `--remote-debugging-port=0` vào shortcut Antigravity (Desktop / Start Menu) nếu chưa có.
-   4. Đăng ký Scheduled Task **`AntigravityCustomTheme`** chạy `agy-theme-daemon.exe` ngầm không cửa sổ mỗi khi đăng nhập Windows (fallback sang Startup `.lnk` nếu thiếu quyền).
-   5. Khởi chạy daemon ngay lập tức.
+> ⚠️ **Quan trọng:** Sau khi cài Rust xong, **đóng cửa sổ PowerShell cũ và mở cửa sổ PowerShell mới**, rồi chạy `cargo --version` để chắc chắn Windows đã nhận `cargo` vào `PATH`.
 
-4. **Khởi động lại Antigravity:**
-   - Đóng hoàn toàn Antigravity rồi mở lại từ Desktop / Start Menu.
-   - Màn hình **`JOIN FEAR`** xuất hiện và nút **Custom theme** sẽ hiển thị ở thanh bên trái.
+**Bước 2 — Tải mã nguồn từ GitHub:**
+```powershell
+git clone https://github.com/srymcfear/AntigrUI.git
+cd AntigrUI
+```
+
+**Bước 3 — *(Tuỳ chọn)* Đặt video nền động mặc định:**
+Chép tệp video `.mp4` của bạn vào `themes\assets\jinx-bg.mp4` *(hoặc bỏ qua để dùng nền gradient neon mặc định rồi chọn ảnh/video sau trong Theme Studio)*.
+
+**Bước 4 — Biên dịch & cài đặt tự động:**
+- **Cách A — PowerShell (1 lệnh):**
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File .\scripts\install-win.ps1
+  ```
+- **Cách B — Menu tương tác:** Click đúp tệp **`agy-theme.bat`** → bấm phím **`1`** (*Cài đặt & chạy ngầm tự động*).
+
+Lệnh `install` sẽ tự động:
+1. Dừng mọi tiến trình `agy-theme-daemon` cũ (nếu có) để tránh xung đột cổng/file.
+2. Biên dịch bản Rust Release (`cargo build --release`) tạo `target\release\agy-theme.exe` & `agy-theme-daemon.exe`.
+3. Đóng gói `dist\theme_payload.js` và 3 module lazy (`studio.js`, `boot.js`, `reveal.js`).
+4. Gắn cờ `--remote-debugging-port=0` vào shortcut Antigravity (Desktop / Start Menu) nếu thiếu.
+5. Đăng ký Windows Scheduled Task **`AntigravityCustomTheme`** chạy ngầm không cửa sổ mỗi khi đăng nhập (fallback Startup `.lnk` nếu thiếu quyền) và bật daemon ngay.
+
+**Bước 5 — Khởi động lại Antigravity & đồng bộ Usage:**
+- Đóng hoàn toàn **Antigravity** (kể cả dưới khay hệ thống) rồi mở lại từ Desktop / Start Menu.
+- Màn hình **`JOIN FEAR`** xuất hiện; nút **Custom theme** nằm ngay dưới **Plugins** và hộp **Usage** nằm ngay trên **Settings** (bấm vào hộp **Usage** 1 lần để mở bảng Usage của Antigravity và đồng bộ số liệu hạn mức thật lên sidebar).
 
 > **Cập nhật phiên bản mới về sau trên Windows:**
 > ```powershell
-> git pull origin main
-> cargo build --release
-> .\agy-theme.bat stop
-> .\agy-theme.bat build
-> .\agy-theme.bat start
+> git fetch origin
+> git reset --hard origin/main
+> powershell -ExecutionPolicy Bypass -File .\scripts\install-win.ps1
 > ```
+> *(Script tự kiểm tra nếu `src/*.rs` thay đổi sẽ tự build lại Rust, đồng thời luôn build mới `dist/`.)*
 
 ---
 
 ### macOS / Linux
 
-```bash
-git clone https://github.com/srymcfear/AntigraUI.git
-cd AntigraUI
-chmod +x scripts/install-unix.sh
-./scripts/install-unix.sh install
-```
-
-- Lệnh trên tự biên dịch release (nếu chưa có), đăng ký **LaunchAgent** (macOS) hoặc **`systemd --user`** (Linux) và khởi chạy daemon nền.
+1. **Cài Rust (nếu chưa có):**
+   ```bash
+   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+   source "$HOME/.cargo/env"
+   ```
+2. **Tải mã nguồn & cài đặt:**
+   ```bash
+   git clone https://github.com/srymcfear/AntigrUI.git
+   cd AntigrUI
+   chmod +x scripts/install-unix.sh
+   ./scripts/install-unix.sh install
+   ```
+- Lệnh trên tự biên dịch release, đăng ký **LaunchAgent** (macOS) hoặc **`systemd --user`** (Linux) và khởi chạy daemon nền.
 - Khởi chạy Antigravity kèm cờ CDP:
   ```bash
   antigravity --remote-debugging-port=0
@@ -128,26 +148,21 @@ Vì file video dung lượng lớn được `.gitignore` để giữ kho Git nh�
   ```text
   themes/assets/jinx-bg.mp4
   ```
-  *(Tệp `themes/assets/*.mp4`, `*.webm`, `*.mov` đã được loại trừ khỏi Git nên không bao giờ gây xung đột khi `git pull`.)*
+  *(Tệp `themes/assets/*.mp4`, `*.webm`, `*.mov` đã được loại trừ khỏi Git nên không bao giờ bị xóa hay xung đột khi cập nhật.)*
 - **Cách 2 (Thả trực tiếp video hoặc ảnh vào `themes/user_media/`):**
-  Thả bất kỳ file `.mp4` / `.webm` / `.mov` (hoặc ảnh `.webp` / `.png` / `.jpg`) vào thư mục `themes/user_media/`. Daemon sẽ tự quét và tự động phát video làm hình nền động mặc định mỗi lần mở Antigravity.
+  Thả bất kỳ file `.mp4` / `.webm` / `.mov` (hoặc ảnh `.webp` / `.png` / `.jpg`) vào thư mục `themes/user_media/` rồi chọn trong Theme Studio.
 - **Cách 3 (Chọn ngay trong giao diện Antigravity):**
   Mở **Custom theme** ở sidebar → bấm **Chọn Ảnh / Video** → chọn file trên máy; file được lưu chống trùng bằng MD5 vào `themes/user_media/` và ghi nhớ tự động vào `theme_config.json`.
 
 ---
 
-### Đóng gói bản Portable `.zip` cho người dùng không cài Rust
+### Đóng gói bản Portable `.zip` (tuỳ chọn cho máy không muốn cài Rust)
 
-Nếu bạn muốn gửi cho người khác chỉ cần **giải nén và click đúp** mà không cần cài Rust/Git:
+Nếu bạn muốn gửi bản đã build sẵn cho máy Windows khác không cần cài Rust:
 
-1. Chạy `cargo build --release` trên máy Windows của bạn.
-2. Nén thành 1 tệp `.zip` gồm các mục sau:
-   - `agy-theme.bat`
-   - `scripts\install-win.ps1`
-   - `engine\`
-   - `themes\` *(có thể kèm sẵn `themes\assets\jinx-bg.mp4` nếu muốn)*
-   - Chỉ **2 file thực thi** trong `target\release\`: `agy-theme.exe` và `agy-theme-daemon.exe`
-3. Người nhận chỉ cần giải nén → click đúp **`agy-theme.bat`** → bấm phím **`1`** → mở lại Antigravity.
+1. Chạy `cargo build --release` trên máy đã cài Rust.
+2. Nén thành 1 tệp `.zip` gồm: `agy-theme.bat`, `scripts\install-win.ps1`, `engine\`, `themes\` *(kèm `themes\assets\jinx-bg.mp4` nếu muốn)*, và chỉ **2 file** trong `target\release\`: `agy-theme.exe` + `agy-theme-daemon.exe`.
+3. Người nhận chỉ cần giải nén → mở `agy-theme.bat` → bấm phím **`1`** → mở lại Antigravity.
 
 ---
 
@@ -184,19 +199,19 @@ Hệ thống tách thành hai lớp độc lập:
    - Các API `/user_media_list`, `POST /upload` (MD5 streaming 64 KiB chống trùng + whitelist đuôi tệp), `POST /delete_media` bắt buộc xác thực header `X-Agy-Token` và kiểm tra `Origin` chặt.
    - Ghi cấu hình `theme_config.json` qua `Runtime.addBinding` (`agySaveThemeConfig`) bằng khóa `Mutex` + ghi file tạm duy nhất theo `(pid, seq)` và đổi tên atomic; đồng bộ delta (`skipSave: true`) giữa nhiều cửa sổ.
 2. **Runtime JS + Trình biên dịch Lazy HTTP (`engine/*.js`, `src/builder.rs`):**
-   - `agy-theme build` nén an toàn (bảo toàn template literal & regex) tạo `dist/theme_payload.js` chỉ **`97.2 KB`**, tách riêng 3 module nguội (`studio.js` `56 KB`, `boot.js` `30 KB`, `reveal.js` `21 KB`) nạp lười qua `/engine/*.js?v=<build_ver>`.
+   - `agy-theme build` nén an toàn (bảo toàn template literal & regex) tạo `dist/theme_payload.js` chỉ **`~116 KB`**, tách riêng 3 module nguội (`studio.js` `56 KB`, `boot.js` `30 KB`, `reveal.js` `21 KB`) nạp lười qua `/engine/*.js?v=<build_ver>`.
    - Bộ phông chữ `Chakra Petch` + `Sedgwick Ave Display` (15 tệp WOFF2, tổng ~180 KB) phục vụ qua HTTP với `ETag`/`304`, tốn `0 KB` trong `theme_payload.js`.
 
 ---
 
 ## Đối chứng hiệu năng thực tế
 
-| Hạng mục đo | Bản Node/Python ban đầu | AntigraUI (FEAR Rust Edition — P9) | Mức cải thiện |
+| Hạng mục đo | Bản Node/Python ban đầu | AntigraUI (FEAR Rust Edition) | Mức cải thiện |
 | :--- | :--- | :--- | :--- |
 | **Working Set RAM daemon** | `60.71 – 63.06 MB` | **`0.48 – 1.64 MB`** | Giảm **~38× – 120×** |
 | **Private Memory daemon** | `80.68 – 86.42 MB` | **`0.94 – 1.34 MB`** | Giảm **~64× – 90×** |
 | **Idle CPU (5s delta)** | Node event loop + `fs.watch` | **`0.0000s`** (blocking `accept()`) | Không wake-up thừa |
-| **`dist/theme_payload.js`** | `1,786,039 bytes` (`1,744.2 KB`) | **`97.2 KB`** (3 module lazy riêng) | Giảm **~18×** |
+| **`dist/theme_payload.js`** | `1,786,039 bytes` (`1,744.2 KB`) | **`~116 KB`** (3 module lazy riêng) | Giảm **~15×** |
 | **Thời gian build payload** | Python script + Pillow | **`~4 ms`** (release) | Tức thì |
 | **CSS `:has()` toàn cục** | `7` rules | **`0`** (`hasSelectorCount: 0`) | Loại bỏ **100%** |
 | **Live `backdrop-filter: blur()`** | `1` (`blur(10px)` ở modal) | **`0`** (`hasLiveBlurRule: false`) | Loại bỏ **100%** |
@@ -206,6 +221,11 @@ Hệ thống tách thành hai lớp độc lập:
 
 ## Xử lý sự cố thường gặp
 
+- **Báo lỗi `Release binaries missing and 'cargo' not found in PATH`:**
+  1. Cài Rust bằng `winget install --id Rustlang.Rustup -e` (hoặc từ [rustup.rs](https://rustup.rs/)).
+  2. **Đóng hẳn PowerShell rồi mở cửa sổ PowerShell mới**, kiểm tra `cargo --version` hiện số phiên bản rồi chạy lại `powershell -ExecutionPolicy Bypass -File .\scripts\install-win.ps1`.
+- **Báo lỗi `linker 'link.exe' not found` khi biên dịch Rust trên Windows:**
+  Cài thêm **Visual Studio C++ Build Tools** (chọn workload *Desktop development with C++*), mở lại PowerShell rồi chạy lại `scripts\install-win.ps1`.
 - **Đã cài nhưng Antigravity chưa đổi giao diện:**
   1. Đảm bảo đã **đóng hẳn** Antigravity (kể cả icon dưới khay hệ thống) rồi mở lại bằng shortcut Desktop/Start Menu đã được gắn cờ `--remote-debugging-port=0`.
   2. Chạy `.\agy-theme.bat status` và `.\agy-theme.bat verify` để xem daemon có đang nhận cổng CDP hay không.
