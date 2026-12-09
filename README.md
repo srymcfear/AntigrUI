@@ -13,7 +13,7 @@ Dự án chạy bằng **2 binary Rust native siêu nhẹ** (`agy-theme` & `agy-
 - [Tính năng nổi bật](#tính-năng-nổi-bật)
 - [Yêu cầu hệ thống & Bảo mật](#yêu-cầu-hệ-thống--bảo-mật)
 - [Hướng dẫn cài đặt cho người dùng](#hướng-dẫn-cài-đặt-cho-người-dùng)
-  - [Windows (Cài Rust & Build từ GitHub)](#windows-cài-rust--build-từ-github)
+  - [Windows (Tự tải binary build sẵn — KHÔNG cần cài Rust)](#windows-tự-tải-binary-build-sẵn--không-cần-cài-rust)
   - [macOS / Linux](#macos--linux)
   - [Thêm video nền mặc định (`jinx-bg.mp4`) hoặc media tùy chỉnh](#thêm-video-nền-mặc-định-jinx-bgmp4-hoặc-media-tùy-chỉnh)
   - [Đóng gói bản Portable `.zip` (tuỳ chọn cho máy không muốn cài Rust)](#đóng-gói-bản-portable-zip-tuỳ-chọn-cho-máy-không-muốn-cài-rust)
@@ -56,10 +56,8 @@ Dự án chạy bằng **2 binary Rust native siêu nhẹ** (`agy-theme` & `agy-
 ## Yêu cầu hệ thống & Bảo mật
 
 - **Ứng dụng:** [Antigravity](https://antigravity.google/) đã cài đặt trên Windows, macOS hoặc Linux.
-- **Công cụ cần cài để build từ GitHub:**
-  - **Git** (`git`)
-  - **Rust toolchain** (`cargo` / `rustc`, cài nhanh qua `winget` hoặc [rustup.rs](https://rustup.rs/)) — trên Windows nếu dùng toolchain MSVC mặc định cần kèm **Visual Studio C++ Build Tools** (được trình cài đặt Rustup gợi ý cài tự động).
-  - Sau khi biên dịch xong 2 binary trong `target/release/`, **không cần Node.js hay Python để chạy**.
+- **Trên Windows (người dùng cuối):** **Không cần cài Rust, C++ Build Tools, Node.js hay Python.** Script cài đặt (`scripts\install-win.ps1` và `agy-theme.bat`) tự động tải sẵn 2 binary native (`agy-theme.exe` ~545 KB & `agy-theme-daemon.exe` ~427 KB) từ [GitHub Releases](https://github.com/srymcfear/AntigrUI/releases/latest).
+- **Nếu muốn tự biên dịch từ mã nguồn (macOS/Linux hoặc nhà phát triển Windows):** Cần [Rust toolchain](https://rustup.rs/) (`cargo` / `rustc`; trên Windows dùng MSVC cần kèm Visual Studio C++ Build Tools).
 - **Cơ chế hoạt động & Lưu ý bảo mật:**
   - Mod hoạt động không xâm lấn thông qua cờ `--remote-debugging-port=0` của Chromium/Electron (chỉ lắng nghe trên loopback `127.0.0.1`). Vì mọi tiến trình chạy cùng tài khoản hệ điều hành có thể truy cập cổng gỡ lỗi cục bộ này, chỉ nên sử dụng trên **máy cá nhân tin cậy**.
   - **Local HTTP Media Server (`127.0.0.1:47821`)** được khóa chặt bằng token phiên ngẫu nhiên 128-bit (`X-Agy-Token`), kiểm tra `Origin` nghiêm ngặt (chặn mọi trang web bên ngoài, không dùng `CORS: *`), giới hạn whitelist phần mở rộng khi upload (`415`) và giới hạn tối đa 32 kết nối đồng thời (`503`).
@@ -68,27 +66,19 @@ Dự án chạy bằng **2 binary Rust native siêu nhẹ** (`agy-theme` & `agy-
 
 ## Hướng dẫn cài đặt cho người dùng
 
-### Windows (Cài Rust & Build từ GitHub)
+### Windows (Tự tải binary build sẵn — KHÔNG cần cài Rust)
 
-**Bước 1 — Cài đặt Rust (`cargo`) *(bỏ qua nếu máy đã cài)*:**
-Mở **PowerShell** và chạy:
-```powershell
-winget install --id Rustlang.Rustup -e
-```
-*(Hoặc tải trình cài đặt tại [rustup.rs](https://rustup.rs/) và cài theo cấu hình mặc định — nếu được hỏi cài **Visual Studio C++ Build Tools**, chọn **Yes** để có trình liên kết C++ trên Windows.)*
-
-> ⚠️ **Quan trọng:** Sau khi cài Rust xong, **đóng cửa sổ PowerShell cũ và mở cửa sổ PowerShell mới**, rồi chạy `cargo --version` để chắc chắn Windows đã nhận `cargo` vào `PATH`.
-
-**Bước 2 — Tải mã nguồn từ GitHub:**
+**Bước 1 — Tải mã nguồn từ GitHub:**
 ```powershell
 git clone https://github.com/srymcfear/AntigrUI.git
 cd AntigrUI
 ```
+*(Hoặc tải trực tiếp ZIP của repo bằng nút **Code → Download ZIP** trên GitHub rồi giải nén.)*
 
-**Bước 3 — *(Tuỳ chọn)* Đặt video nền động mặc định:**
+**Bước 2 — *(Tuỳ chọn)* Đặt video nền động mặc định:**
 Chép tệp video `.mp4` của bạn vào `themes\assets\jinx-bg.mp4` *(hoặc bỏ qua để dùng nền gradient neon mặc định rồi chọn ảnh/video sau trong Theme Studio)*.
 
-**Bước 4 — Biên dịch & cài đặt tự động:**
+**Bước 3 — Chạy cài đặt tự động (1 lệnh hoặc click đúp):**
 - **Cách A — PowerShell (1 lệnh):**
   ```powershell
   powershell -ExecutionPolicy Bypass -File .\scripts\install-win.ps1
@@ -97,12 +87,12 @@ Chép tệp video `.mp4` của bạn vào `themes\assets\jinx-bg.mp4` *(hoặc b
 
 Lệnh `install` sẽ tự động:
 1. Dừng mọi tiến trình `agy-theme-daemon` cũ (nếu có) để tránh xung đột cổng/file.
-2. Biên dịch bản Rust Release (`cargo build --release`) tạo `target\release\agy-theme.exe` & `agy-theme-daemon.exe`.
+2. **Tự tải sẵn** `agy-theme.exe` + `agy-theme-daemon.exe` từ [GitHub Releases](https://github.com/srymcfear/AntigrUI/releases/latest) vào `target\release\` *(chỉ build cục bộ khi máy có sẵn Rust và truyền `-ForceRebuild`)*.
 3. Đóng gói `dist\theme_payload.js` và 3 module lazy (`studio.js`, `boot.js`, `reveal.js`).
 4. Gắn cờ `--remote-debugging-port=0` vào shortcut Antigravity (Desktop / Start Menu) nếu thiếu.
 5. Đăng ký Windows Scheduled Task **`AntigravityCustomTheme`** chạy ngầm không cửa sổ mỗi khi đăng nhập (fallback Startup `.lnk` nếu thiếu quyền) và bật daemon ngay.
 
-**Bước 5 — Khởi động lại Antigravity & đồng bộ Usage:**
+**Bước 4 — Khởi động lại Antigravity & đồng bộ Usage:**
 - Đóng hoàn toàn **Antigravity** (kể cả dưới khay hệ thống) rồi mở lại từ Desktop / Start Menu.
 - Màn hình **`JOIN FEAR`** xuất hiện; nút **Custom theme** nằm ngay dưới **Plugins** và hộp **Usage** nằm ngay trên **Settings** (bấm vào hộp **Usage** 1 lần để mở bảng Usage của Antigravity và đồng bộ số liệu hạn mức thật lên sidebar).
 
@@ -110,9 +100,9 @@ Lệnh `install` sẽ tự động:
 > ```powershell
 > git fetch origin
 > git reset --hard origin/main
-> powershell -ExecutionPolicy Bypass -File .\scripts\install-win.ps1
+> powershell -ExecutionPolicy Bypass -File .\scripts\install-win.ps1 -ForceDownload
 > ```
-> *(Script tự kiểm tra nếu `src/*.rs` thay đổi sẽ tự build lại Rust, đồng thời luôn build mới `dist/`.)*
+> *(Nếu bạn muốn tự biên dịch Rust tại máy thay vì tải binary dựng sẵn, cài Rust bằng `winget install --id Rustlang.Rustup -e` + Visual Studio C++ Build Tools, mở lại PowerShell rồi chạy `.\scripts\install-win.ps1 -ForceRebuild`.)*
 
 ---
 
