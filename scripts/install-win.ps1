@@ -1,20 +1,54 @@
 param(
     [switch]$NoStartup,
     [switch]$WatchThemes,
-    [switch]$ForceRebuild
+    [switch]$ForceRebuild,
+    [switch]$ForceDownload
 )
 
 $ErrorActionPreference = 'Stop'
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $RepoRoot = Split-Path -Parent $ScriptDir
-$CliExe = Join-Path $RepoRoot 'target\release\agy-theme.exe'
-$DaemonExe = Join-Path $RepoRoot 'target\release\agy-theme-daemon.exe'
+$ReleaseDir = Join-Path $RepoRoot 'target\release'
+$CliExe = Join-Path $ReleaseDir 'agy-theme.exe'
+$DaemonExe = Join-Path $ReleaseDir 'agy-theme-daemon.exe'
+$ReleaseBaseUrl = if ($env:AGY_RELEASE_URL) { $env:AGY_RELEASE_URL.TrimEnd('/') } else { 'https://github.com/srymcfear/AntigrUI/releases/latest/download' }
 
 # Stop any running agy-theme-daemon (including from older folders) so port 47821 and binary files are unlocked
 Get-Process -Name 'agy-theme-daemon' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 
-$NeedsBuild = $ForceRebuild -or (-not (Test-Path $CliExe)) -or (-not (Test-Path $DaemonExe))
+function Download-PrebuiltBinaries {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    New-Item -ItemType Directory -Force -Path $ReleaseDir | Out-Null
+    foreach ($Name in @('agy-theme.exe', 'agy-theme-daemon.exe')) {
+        $Url = "$ReleaseBaseUrl/$Name"
+        $Dest = Join-Path $ReleaseDir $Name
+        $Tmp = "$Dest.download"
+        Write-Host "[install-win] Downloading prebuilt $Name from $Url ..."
+        try {
+            Invoke-WebRequest -Uri $Url -OutFile $Tmp -UseBasicParsing -ErrorAction Stop
+            if (-not (Test-Path $Tmp) -or ((Get-Item $Tmp).Length -lt 65536)) {
+                throw "Downloaded file '$Name' is unexpectedly small or empty."
+            }
+            Move-Item -Force -Path $Tmp -Destination $Dest
+        } catch {
+            Remove-Item -Force -ErrorAction SilentlyContinue $Tmp
+            Write-Host "[install-win] Download failed for ${Name}: $($_.Exception.Message)"
+            return $false
+        }
+    }
+    return ((Test-Path $CliExe) -and (Test-Path $DaemonExe))
+}
+
+$BinariesExist = (Test-Path $CliExe) -and (Test-Path $DaemonExe)
+if ($ForceDownload) {
+    if (-not (Download-PrebuiltBinaries)) {
+        Write-Error "Failed to download prebuilt binaries from $ReleaseBaseUrl."
+    }
+    $BinariesExist = $true
+}
+
+$NeedsBuild = $ForceRebuild -or (-not $BinariesExist)
 if (-not $NeedsBuild) {
     $BinTime = (Get-Item $CliExe).LastWriteTimeUtc
     $DaemonTime = (Get-Item $DaemonExe).LastWriteTimeUtc
@@ -29,24 +63,46 @@ if (-not $NeedsBuild) {
     }
 }
 
-if ($NeedsBuild) {
+if ($NeedsBuild -and -not $ForceDownload) {
+    $BuiltOk = $false
     $CargoCmd = Get-Command cargo -ErrorAction SilentlyContinue
-    if (-not $CargoCmd) {
-        if (-not (Test-Path $CliExe) -or -not (Test-Path $DaemonExe)) {
-            Write-Error "Release binaries missing and 'cargo' not found in PATH. Install Rust or build first."
-        }
-        Write-Host "[install-win] Note: 'cargo' not found; using prebuilt release binaries."
-    } else {
-        Write-Host "[install-win] Building Rust release binaries (cargo build --release)..."
-        Push-Location $RepoRoot
-        try {
-            & $CargoCmd.Source build --release
-            if ($LASTEXITCODE -ne 0) {
-                Write-Error "cargo build --release failed with exit code $LASTEXITCODE."
+    if ($ForceRebuild -or ($CargoCmd -and $BinariesExist)) {
+        if ($CargoCmd) {
+            Write-Host "[install-win] Building Rust release binaries (cargo build --release)..."
+            Push-Location $RepoRoot
+            try {
+                & $CargoCmd.Source build --release
+                if ($LASTEXITCODE -eq 0) {
+                    $BuiltOk = $true
+                } else {
+                    Write-Host "[install-win] Local cargo build failed (exit $LASTEXITCODE); trying prebuilt GitHub Release binaries..."
+                }
+            } finally {
+                Pop-Location
             }
-        } finally {
-            Pop-Location
         }
+    }
+
+    if (-not $BuiltOk) {
+        if (Download-PrebuiltBinaries) {
+            Write-Host "[install-win] Downloaded prebuilt Windows binaries successfully."
+            $BuiltOk = $true
+        } elseif ($CargoCmd) {
+            Write-Host "[install-win] Prebuilt download unavailable; building locally with cargo build --release..."
+            Push-Location $RepoRoot
+            try {
+                & $CargoCmd.Source build --release
+                if ($LASTEXITCODE -eq 0) {
+                    $BuiltOk = $true
+                }
+            } finally {
+                Pop-Location
+            }
+        }
+    }
+
+    if (-not $BuiltOk -and (-not (Test-Path $CliExe) -or -not (Test-Path $DaemonExe))) {
+        Write-Error "Could not download prebuilt binaries from $ReleaseBaseUrl and local Rust build failed/unavailable. Install Rust + Visual Studio C++ Build Tools or place agy-theme.exe & agy-theme-daemon.exe into target\release\."
     }
 }
 

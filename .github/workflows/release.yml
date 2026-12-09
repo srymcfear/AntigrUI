@@ -1,0 +1,88 @@
+name: Build & Publish Windows Release Binaries
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.github/workflows/release.yml'
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build Windows x64 (agy-theme.exe & agy-theme-daemon.exe)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo registry & build artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run cargo test
+        run: cargo test
+
+      - name: Build Windows Release binaries
+        run: cargo build --release
+
+      - name: Verify binaries & compute SHA256
+        shell: pwsh
+        run: |
+          $cli = "target/release/agy-theme.exe"
+          $daemon = "target/release/agy-theme-daemon.exe"
+          if (-not (Test-Path $cli) -or -not (Test-Path $daemon)) {
+            throw "Expected release binaries not found."
+          }
+          $h1 = (Get-FileHash $cli -Algorithm SHA256).Hash.ToLower()
+          $h2 = (Get-FileHash $daemon -Algorithm SHA256).Hash.ToLower()
+          @(
+            "$h1  agy-theme.exe"
+            "$h2  agy-theme-daemon.exe"
+          ) | Set-Content -Encoding ascii SHA256SUMS.txt
+          Get-Item $cli, $daemon | Select-Object Name, Length
+          Get-Content SHA256SUMS.txt
+
+      - name: Publish to GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME } else { "v1.0.0" }
+          $notes = @"
+          Prebuilt Windows x64 native binaries for **AntigrUI (FEAR Rust Edition)**.
+
+          ### Included Assets
+          - ``agy-theme.exe`` — CLI & payload compiler
+          - ``agy-theme-daemon.exe`` — Silent background CDP daemon & Local HTTP Media Server (~1 MB RAM)
+          - ``SHA256SUMS.txt`` — Checksums
+
+          ### Quick Install (Windows — No Rust Required)
+          ``````powershell
+          git clone https://github.com/srymcfear/AntigrUI.git
+          cd AntigrUI
+          powershell -ExecutionPolicy Bypass -File .\scripts\install-win.ps1
+          ``````
+          "@
+          $exists = $false
+          try {
+            gh release view $tag --repo $env:GITHUB_REPOSITORY | Out-Null
+            if ($LASTEXITCODE -eq 0) { $exists = $true }
+          } catch {}
+
+          if ($exists) {
+            gh release upload $tag target/release/agy-theme.exe target/release/agy-theme-daemon.exe SHA256SUMS.txt --clobber --repo $env:GITHUB_REPOSITORY
+            gh release edit $tag --notes $notes --latest --repo $env:GITHUB_REPOSITORY
+          } else {
+            gh release create $tag target/release/agy-theme.exe target/release/agy-theme-daemon.exe SHA256SUMS.txt --title "AntigrUI Windows Binaries ($tag)" --notes $notes --latest --repo $env:GITHUB_REPOSITORY
+          }

@@ -134,9 +134,12 @@ exit /b 0
 
 :ensure_built
 if exist "%CLI_EXE%" if exist "%DAEMON_EXE%" exit /b 0
+echo [Setup] Dang tai binary Windows build san tu GitHub Releases...
+powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; New-Item -ItemType Directory -Force -Path '%REPO_ROOT%\target\release'|Out-Null; Invoke-WebRequest -Uri 'https://github.com/srymcfear/AntigrUI/releases/latest/download/agy-theme.exe' -OutFile '%CLI_EXE%' -UseBasicParsing; Invoke-WebRequest -Uri 'https://github.com/srymcfear/AntigrUI/releases/latest/download/agy-theme-daemon.exe' -OutFile '%DAEMON_EXE%' -UseBasicParsing" >nul 2>&1
+if exist "%CLI_EXE%" if exist "%DAEMON_EXE%" exit /b 0
 where cargo >nul 2>&1
 if errorlevel 1 (
-    echo [Loi] Chua cai Rust toolchain ^(cargo^).
+    echo [Loi] Khong tai duoc binary tu GitHub Releases va may chua cai Rust ^(cargo^).
     exit /b 1
 )
 echo [Setup] Dang bien dich ban Release lan dau (cargo build --release)...
