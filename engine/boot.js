@@ -5,7 +5,6 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
     resolveMediaUrl,
     sanitizeCssUrl,
     clearBootTimers,
-    stopBootAudio,
     teardownBootOverlay,
     scheduleRevealWhenReady,
   } = ctx;
@@ -18,12 +17,6 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
 
     const starfieldUrl = sanitizeCssUrl(resolveMediaUrl(BOOT_ASSETS.starfieldBg || 'assets/starfield-boot-bg.jpg'));
     const iconColorUrl = resolveMediaUrl(BOOT_ASSETS.agyColorIcon || 'assets/agy-icon-color.png');
-    const voiceUrls = {
-      1: BOOT_ASSETS.voice1 ? resolveMediaUrl(BOOT_ASSETS.voice1) : '',
-      2: BOOT_ASSETS.voice2 ? resolveMediaUrl(BOOT_ASSETS.voice2) : '',
-      3: BOOT_ASSETS.voice3 ? resolveMediaUrl(BOOT_ASSETS.voice3) : '',
-      4: BOOT_ASSETS.voice4 ? resolveMediaUrl(BOOT_ASSETS.voice4) : ''
-    };
 
     const bootStyle = document.createElement('style');
     bootStyle.id = 'agy-boot-styles';
@@ -37,7 +30,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         flex-direction: column;
         justify-content: space-between;
         padding: 22px 30px;
-        font-family: ui-monospace, 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace;
+        font-family: 'AgyFearTech', 'Chakra Petch', ui-monospace, 'JetBrains Mono', Consolas, monospace;
         color: #f4f4f5;
         overflow: hidden;
         transition: background-color 0.6s ease, opacity 0.65s ease;
@@ -114,11 +107,11 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
       #agy-boot-overlay .agy-boot-brand { display: flex; flex-direction: column; gap: 3px; }
       #agy-boot-overlay .agy-boot-brand strong {
         font-size: 14px; color: #ffffff; letter-spacing: 0.16em;
-        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-weight: 700;
+        font-family: 'AgyFearTech', 'Chakra Petch', system-ui, sans-serif; font-weight: 700;
       }
       #agy-boot-overlay .agy-boot-brand .sub-line { font-size: 9px; color: #71717a; letter-spacing: 0.22em; }
       #agy-boot-overlay .agy-boot-rev { margin-top: 10px; font-size: 9.5px; color: #52525b; display: flex; align-items: center; gap: 8px; }
-      #agy-boot-overlay .agy-boot-rev .blue-rev { color: #60a5fa; }
+      #agy-boot-overlay .agy-boot-rev .blue-rev { color: #38bdf8; }
 
       #agy-boot-overlay .agy-boot-skip {
         cursor: pointer; background: transparent; border: none; color: #71717a;
@@ -150,7 +143,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         filter: drop-shadow(0 0 22px rgba(255,255,255,0.18)); animation: agySplashFade 2.5s ease forwards;
       }
       #agy-boot-overlay .agy-splash-wordmark {
-        font-family: 'Segoe UI', system-ui, sans-serif; font-size: 15px; font-weight: 700; letter-spacing: 0.42em;
+        font-family: 'AgyFearTech', 'Chakra Petch', system-ui, sans-serif; font-size: 16px; font-weight: 700; letter-spacing: 0.42em;
         color: #ffffff; margin-bottom: 5px; opacity: 0; animation: agySplashFade 2.5s ease 0.15s forwards;
       }
       #agy-boot-overlay .agy-splash-caption {
@@ -164,13 +157,14 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
       }
 
       #agy-boot-overlay .agy-hud-title {
-        font-family: 'Segoe UI', system-ui, sans-serif; font-size: 26px; font-weight: 400; letter-spacing: 0.22em; color: #f4f4f5;
+        font-family: 'AgyFearGraffiti', 'Sedgwick Ave Display', 'AgyFearTech', system-ui, sans-serif; font-size: 38px; font-weight: 400; letter-spacing: 0.14em; color: #f8fafc;
+        text-shadow: 0 0 22px rgba(56, 189, 248, 0.48), 0 0 42px rgba(244, 63, 142, 0.28);
       }
       #agy-boot-overlay .agy-hud-subtitle { font-size: 10.5px; letter-spacing: 0.38em; color: #8c8c94; margin-bottom: 30px; }
       #agy-boot-overlay .agy-hud-btn {
         position: relative; overflow: hidden; cursor: pointer; background: rgba(255,255,255,0.03);
-        border: 1px solid rgba(255,255,255,0.34); color: #e4e4e7; padding: 9px 26px;
-        font-family: inherit; font-size: 11px; letter-spacing: 0.2em; transition: border-color 0.2s ease, color 0.2s ease;
+        border: 1px solid rgba(56, 189, 248, 0.48); color: #e4e4e7; padding: 9px 26px;
+        font-family: 'AgyFearTech', 'Chakra Petch', system-ui, sans-serif; font-size: 11.5px; font-weight: 600; letter-spacing: 0.2em; transition: border-color 0.2s ease, color 0.2s ease;
       }
       #agy-boot-overlay .agy-hud-btn::before {
         content: ''; position: absolute; inset: 0; background: #ffffff; transform: scaleX(0); transform-origin: left center;
@@ -212,15 +206,20 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
       #agy-boot-overlay .agy-arc-svg { position: absolute; inset: 0; width: 100%; height: 100%; animation: agySpinCW 4.2s linear infinite; }
       #agy-boot-overlay .agy-arc-svg-inner { position: absolute; inset: 28px; width: calc(100% - 56px); height: calc(100% - 56px); animation: agySpinCCW 5.5s linear infinite; }
       #agy-boot-overlay .agy-orbit-dots { position: absolute; inset: 42px; border-radius: 50%; animation: agySpinCW 3.4s linear infinite; }
-      #agy-boot-overlay .agy-orbit-dot { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #60a5fa; }
-      #agy-boot-overlay .agy-orbit-dot.w { background: #ffffff; width: 3px; height: 3px; }
+      #agy-boot-overlay .agy-orbit-dot { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #38bdf8; }
+      #agy-boot-overlay .agy-orbit-dot.w { background: #f43f8e; width: 3px; height: 3px; }
       @keyframes agySpinCW { to { transform: rotate(360deg); } }
       @keyframes agySpinCCW { to { transform: rotate(-360deg); } }
 
-      #agy-boot-overlay .agy-welcome-eyebrow { font-size: 16px; font-weight: 700; letter-spacing: 0.26em; color: #f4f4f5; margin-bottom: 10px; }
+      #agy-boot-overlay .agy-welcome-eyebrow {
+        font-family: 'AgyFearGraffiti', 'Sedgwick Ave Display', 'AgyFearTech', sans-serif;
+        font-size: 26px; font-weight: 400; letter-spacing: 0.14em; color: #f8fafc; margin-bottom: 10px;
+        text-shadow: 0 0 18px rgba(56, 189, 248, 0.42);
+      }
       #agy-boot-overlay .agy-welcome-solid-box {
-        background: #ffffff; color: #050505; padding: 4px 18px; font-family: 'Segoe UI', system-ui, sans-serif;
-        font-size: 17px; font-weight: 800; letter-spacing: 0.16em; margin-bottom: 22px; box-shadow: 0 0 28px rgba(255,255,255,0.22);
+        background: linear-gradient(135deg, #38bdf8 0%, #f43f8e 100%); color: #050508; padding: 6px 22px;
+        font-family: 'AgyFearGraffiti', 'Sedgwick Ave Display', 'AgyFearTech', sans-serif;
+        font-size: 24px; font-weight: 400; letter-spacing: 0.12em; margin-bottom: 22px; box-shadow: 0 0 28px rgba(56, 189, 248, 0.35), 0 0 18px rgba(244, 63, 142, 0.28);
       }
       #agy-boot-overlay .agy-welcome-flare-wrap { position: relative; width: 260px; height: 58px; display: flex; align-items: center; justify-content: center; margin-bottom: 10px; }
       #agy-boot-overlay .agy-welcome-flare-wrap img { width: 46px; height: 46px; object-fit: contain; position: relative; z-index: 2; }
@@ -390,38 +389,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
     outlinePath.style.strokeDashoffset = `${outlineTotalLen}`;
 
     let currentStage = 0;
-    let bootActx = null;
     const bootStartMs = performance.now();
-
-    function playClickSfx(freq = 640, dur = 0.06, vol = 0.045) {
-      try {
-        bootActx = bootActx || new (window.AudioContext || window.webkitAudioContext)();
-        if (bootActx.state === 'suspended') bootActx.resume();
-        const osc = bootActx.createOscillator();
-        const g = bootActx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(freq, bootActx.currentTime);
-        osc.frequency.exponentialRampToValueAtTime(freq * 1.45, bootActx.currentTime + dur);
-        g.gain.setValueAtTime(vol, bootActx.currentTime);
-        g.gain.exponentialRampToValueAtTime(0.001, bootActx.currentTime + dur);
-        osc.connect(g);
-        g.connect(bootActx.destination);
-        osc.start();
-        osc.stop(bootActx.currentTime + dur);
-      } catch (e) {}
-    }
-
-    function playTawaVoice(slotNum) {
-      stopBootAudio();
-      const src = voiceUrls[slotNum];
-      if (!src) return;
-      try {
-        const audio = new Audio(src);
-        audio.volume = 0.92;
-        window.__AGY_BOOT_AUDIO__ = audio;
-        audio.play().catch(() => {});
-      } catch (e) {}
-    }
 
     function triggerScanline() {
       hudScanline.classList.remove('sweep');
@@ -505,7 +473,6 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
       startHexStream(false);
       window.__AGY_BOOT_FINISHED__ = true;
       if (instant) {
-        stopBootAudio();
         overlay.classList.add('done', 'instant');
         scheduleRevealWhenReady(false);
         return;
@@ -536,7 +503,6 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
       showStage(3, true);
       void outlinePath.offsetWidth;
       outlinePath.classList.add('trace');
-      playClickSfx(520, 0.06, 0.045);
 
       let fillPhaseStarted = false;
       const startColorFillStage = () => {
@@ -552,7 +518,6 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         startHexStream(true);
         void colorFillImg.offsetWidth;
         colorFillImg.classList.add('filled');
-        playClickSfx(620, 0.05, 0.04);
 
         window.__AGY_BOOT_TIMERS__.push(setTimeout(() => iconOutlineSvg.classList.add('fade-stroke'), 520));
 
@@ -560,8 +525,6 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
           startHexStream(false);
           showStage(5, true);
           triggerScanline();
-          playClickSfx(780, 0.08, 0.05);
-          playTawaVoice(3);
         }, 1250));
 
         window.__AGY_BOOT_TIMERS__.push(setTimeout(() => {
@@ -571,8 +534,6 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
 
         window.__AGY_BOOT_TIMERS__.push(setTimeout(() => {
           showStage(6, true);
-          playClickSfx(880, 0.1, 0.045);
-          playTawaVoice(4);
         }, 3620));
 
         window.__AGY_BOOT_TIMERS__.push(setTimeout(() => finishBoot(false), 5850));
@@ -605,8 +566,6 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
     document.getElementById('agy-btn-grant').addEventListener('click', (e) => {
       if (currentStage !== 1) return;
       e.currentTarget.classList.add('triggered');
-      playClickSfx(680, 0.06, 0.05);
-      playTawaVoice(1);
       const st1 = document.getElementById('agy-stage-1');
       window.__AGY_BOOT_TIMERS__.push(setTimeout(() => st1 && st1.classList.add('wipe-out'), 240));
       window.__AGY_BOOT_TIMERS__.push(setTimeout(() => showStage(2, true), 580));
@@ -615,8 +574,6 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
     document.getElementById('agy-btn-confirm').addEventListener('click', (e) => {
       if (currentStage !== 2) return;
       e.currentTarget.classList.add('triggered');
-      playClickSfx(820, 0.06, 0.05);
-      playTawaVoice(2);
       const st2 = document.getElementById('agy-stage-2');
       window.__AGY_BOOT_TIMERS__.push(setTimeout(() => st2 && st2.classList.add('wipe-out'), 240));
       window.__AGY_BOOT_TIMERS__.push(setTimeout(() => runAutoSequenceAfterConfirm(), 580));

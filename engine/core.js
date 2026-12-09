@@ -55,9 +55,6 @@
   const STORAGE_CUSTOM_VIDEO = 'agy_custom_video_v3';
   const STORAGE_SAVED_IMAGES = 'agy_saved_images_v3';
   const STORAGE_SAVED_VIDEOS = 'agy_saved_videos_v3';
-  const STORAGE_TASK_VOICES = 'agy_task_voices_v3';
-  const STORAGE_TASK_VOICE_ENABLED = 'agy_task_voice_enabled_v3';
-  const STORAGE_TASK_VOICE_VOL = 'agy_task_voice_vol_v3';
   const STORAGE_CUSTOM_GREETINGS = 'agy_custom_greetings_v3';
   const STORAGE_USER_AVATAR = 'agy_user_avatar_v3';
   const STORAGE_AGENT_AVATAR = 'agy_agent_avatar_v3';
@@ -169,16 +166,6 @@
         activeStorageKey: STORAGE_CUSTOM_VIDEO,
         activeInitKey: 'customVideo',
         fallbackLabel: 'Custom Video'
-      };
-    }
-    if (kind === 'audio') {
-      return {
-        bucket: 'audios',
-        storageKey: STORAGE_TASK_VOICES,
-        initListKey: 'taskVoices',
-        activeStorageKey: '',
-        activeInitKey: '',
-        fallbackLabel: 'Task Voice'
       };
     }
     return {
@@ -341,15 +328,11 @@
       ? storedMode
       : ((init.wpMode === 'video' || init.wpMode === 'image') ? init.wpMode : '');
     const customVideo = explicitCustomVideo || (explicitMode !== 'image' && savedVideos.length > 0 ? savedVideos[0].url : '');
-    const wpMode = explicitMode || ((activeThObj.wallpaperVideo || customVideo) ? 'video' : 'image');
-    const taskVoices = getMediaLibrary('audio', init, '');
-    const taskVoiceEnabled = localStorage.getItem(STORAGE_TASK_VOICE_ENABLED) !== null
-      ? localStorage.getItem(STORAGE_TASK_VOICE_ENABLED) !== 'false'
-      : (init.taskVoiceEnabled !== undefined ? init.taskVoiceEnabled : true);
-    const rawTaskVol = localStorage.getItem(STORAGE_TASK_VOICE_VOL) ?? init.taskVoiceVol;
-    const taskVoiceVol = rawTaskVol !== undefined && rawTaskVol !== null && rawTaskVol !== ''
-      ? Math.max(0, Math.min(100, parseInt(rawTaskVol, 10)))
-      : 85;
+    const hasVideoSource = Boolean(activeThObj.wallpaperVideo || customVideo);
+    const hasImageSource = Boolean(customWp || activeThObj.wallpaper);
+    const wpMode = (explicitMode === 'image' && hasImageSource)
+      ? 'image'
+      : (explicitMode === 'video' ? 'video' : (hasVideoSource ? 'video' : 'image'));
     const customGreetings = readCustomGreetings(init);
     const userAvatar = localStorage.getItem(STORAGE_USER_AVATAR) ?? init.userAvatar ?? '';
     const agentAvatar = localStorage.getItem(STORAGE_AGENT_AVATAR) ?? init.agentAvatar ?? '';
@@ -370,8 +353,7 @@
       : (init.tawaGreeting !== undefined ? init.tawaGreeting : true);
     const cached = {
       themeName, bubbleName, inputStyle, dimming, wpEnabled, wpMode,
-      customWp, customVideo, savedImages, savedVideos,
-      taskVoices, taskVoiceEnabled, taskVoiceVol, customGreetings,
+      customWp, customVideo, savedImages, savedVideos, customGreetings,
       userAvatar, agentAvatar, glassBlur, avatarSize, avatarRadius,
       bootIntro, sketchReveal, tawaGreeting
     };
@@ -928,7 +910,7 @@
     }
   }
 
-  // ==================== MONOCHROME STARFIELD BOOT HUD + ARISU-TAWA VOICE ====================
+  // ==================== MONOCHROME STARFIELD BOOT HUD (SILENT) ====================
   function clearBootTimers() {
     if (Array.isArray(window.__AGY_BOOT_TIMERS__)) {
       window.__AGY_BOOT_TIMERS__.forEach((id) => clearTimeout(id));
@@ -948,22 +930,8 @@
     }
   }
 
-  function stopBootAudio() {
-    if (window.__AGY_BOOT_AUDIO__) {
-      try {
-        window.__AGY_BOOT_AUDIO__.pause();
-        window.__AGY_BOOT_AUDIO__.currentTime = 0;
-      } catch (e) {}
-      window.__AGY_BOOT_AUDIO__ = null;
-    }
-    try {
-      if (window.speechSynthesis) window.speechSynthesis.cancel();
-    } catch (e) {}
-  }
-
   function teardownBootOverlay() {
     clearBootTimers();
-    stopBootAudio();
     const ov = document.getElementById('agy-boot-overlay');
     if (ov) ov.remove();
     const fl = document.getElementById('agy-flash-curtain');
@@ -997,41 +965,38 @@
   }
   window.__ANTIGRAVITY_REPLAY_BOOT__ = () => mountBootSequence(true);
 
-  function ensureGreetingFonts() {
+  function ensureCustomFonts() {
     if (document.getElementById('agy-greeting-font-style')) return;
     const host = document.head || document.documentElement;
     if (!host) return;
-    const subsets = [
-      {
-        src: resolveMediaUrl(BOOT_ASSETS.greetingFontVi || 'assets/fonts/mali-500-vi.woff2'),
-        range: 'U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB'
-      },
-      {
-        src: resolveMediaUrl(BOOT_ASSETS.greetingFontLatinExt || 'assets/fonts/mali-500-latin-ext.woff2'),
-        range: 'U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF'
-      },
-      {
-        src: resolveMediaUrl(BOOT_ASSETS.greetingFontLatin || 'assets/fonts/mali-500-latin.woff2'),
-        range: 'U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD'
-      }
-    ];
+    const VI_RANGE = 'U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB';
+    const LATIN_EXT_RANGE = 'U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF';
+    const LATIN_RANGE = 'U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD';
+    const faces = [];
+    const pushFamily = (family, weight, keyPrefix, filePrefix) => {
+      [
+        ['Vi', 'vi', VI_RANGE],
+        ['LatinExt', 'latin-ext', LATIN_EXT_RANGE],
+        ['Latin', 'latin', LATIN_RANGE]
+      ].forEach(([suffix, fileSuffix, range]) => {
+        const src = resolveMediaUrl(BOOT_ASSETS[`${keyPrefix}${suffix}`] || `assets/fonts/${filePrefix}-${fileSuffix}.woff2`);
+        if (!src) return;
+        faces.push(`@font-face{font-family:'${family}';font-style:normal;font-weight:${weight};font-display:swap;src:url("${sanitizeCssUrl(src)}") format('woff2');unicode-range:${range};}`);
+      });
+    };
+    pushFamily('AgyFearGraffiti', 400, 'graffitiFont', 'sedgwick-400');
+    [400, 500, 600, 700].forEach((w) => {
+      pushFamily('AgyFearTech', w, `techFont${w}`, `chakra-${w}`);
+    });
     const fontEl = document.createElement('style');
     fontEl.id = 'agy-greeting-font-style';
-    fontEl.textContent = subsets.map((s) => `
-      @font-face {
-        font-family: 'AgyTawaMali';
-        font-style: normal;
-        font-weight: 500;
-        font-display: swap;
-        src: url("${sanitizeCssUrl(s.src)}") format('woff2');
-        unicode-range: ${s.range};
-      }`).join('\n');
+    fontEl.textContent = faces.join('\n');
     host.appendChild(fontEl);
   }
 
   function applyTheme(overrides = {}, opts = {}) {
     const st = { ...getState(), ...overrides };
-    if (st.tawaGreeting) ensureGreetingFonts();
+    ensureCustomFonts();
     try {
       localStorage.setItem(STORAGE_THEME, st.themeName);
       localStorage.setItem(STORAGE_BUBBLE, st.bubbleName);
@@ -1050,15 +1015,6 @@
       }
       if (overrides.savedVideos !== undefined) {
         localStorage.setItem(STORAGE_SAVED_VIDEOS, JSON.stringify(st.savedVideos));
-      }
-      if (overrides.taskVoices !== undefined) {
-        localStorage.setItem(STORAGE_TASK_VOICES, JSON.stringify(st.taskVoices));
-      }
-      if (overrides.taskVoiceEnabled !== undefined) {
-        localStorage.setItem(STORAGE_TASK_VOICE_ENABLED, String(st.taskVoiceEnabled));
-      }
-      if (overrides.taskVoiceVol !== undefined) {
-        localStorage.setItem(STORAGE_TASK_VOICE_VOL, String(st.taskVoiceVol));
       }
       if (overrides.customGreetings !== undefined) {
         localStorage.setItem(STORAGE_CUSTOM_GREETINGS, JSON.stringify(st.customGreetings));
@@ -1827,6 +1783,27 @@
       body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] > #agy-live-bg-layer {
         clip-path: var(--agy-hole-clip, none) !important;
       }
+      /* Hybrid Jinx/FEAR Typography: Chakra Petch tech UI (code stays monospace) + Sedgwick graffiti display */
+      .agy-shell,
+      .agy-shell button,
+      .agy-shell input,
+      .agy-shell textarea,
+      .agy-shell select,
+      .settings-modal-container,
+      #agy-custom-theme-modal-dialog {
+        font-family: 'AgyFearTech', 'Chakra Petch', 'Segoe UI', system-ui, -apple-system, sans-serif !important;
+      }
+      .agy-shell pre,
+      .agy-shell code,
+      .agy-shell kbd,
+      .agy-shell samp,
+      .agy-shell [class*="font-mono"],
+      .agy-shell .monaco-editor,
+      .agy-shell .monaco-editor *,
+      #agy-custom-theme-modal-dialog code,
+      #agy-custom-theme-modal-dialog pre {
+        font-family: ui-monospace, 'JetBrains Mono', 'Cascadia Code', Consolas, monospace !important;
+      }
       .agy-shell [data-agy-greeting] {
         font-size: 0 !important;
         line-height: 0 !important;
@@ -1835,15 +1812,15 @@
       }
       .agy-shell [data-agy-greeting]::after {
         content: attr(data-agy-greeting);
-        font-family: 'AgyTawaMali', 'Mali', 'Segoe Print', 'Comic Sans MS', cursive !important;
-        font-size: clamp(22px, 2.15vw, 29px) !important;
-        line-height: 1.44 !important;
-        font-weight: 500 !important;
+        font-family: 'AgyFearGraffiti', 'Sedgwick Ave Display', 'AgyFearTech', cursive !important;
+        font-size: clamp(28px, 2.75vw, 38px) !important;
+        line-height: 1.38 !important;
+        font-weight: 400 !important;
         color: ${isLight ? '#0f172a' : '#f8fafc'} !important;
-        text-shadow: ${isLight ? '0 1px 2px rgba(255, 255, 255, 0.55)' : '0 2px 15px rgba(0, 0, 0, 0.85), 0 1px 4px rgba(0, 0, 0, 0.65)'} !important;
+        text-shadow: ${isLight ? '0 1px 2px rgba(255, 255, 255, 0.55)' : '0 2px 18px rgba(56, 189, 248, 0.42), 0 0 28px rgba(244, 63, 142, 0.30), 0 2px 8px rgba(0, 0, 0, 0.85)'} !important;
         display: block !important;
         text-align: center !important;
-        letter-spacing: 0.01em !important;
+        letter-spacing: 0.04em !important;
         max-width: 820px;
         margin: 0 auto;
         white-space: normal !important;
@@ -1888,11 +1865,6 @@
     clearTitleBarTimers();
     clearRevealRaf();
     teardownBootOverlay();
-    stopTaskAudio();
-    if (window.__AGY_TASK_COMPLETE_TIMER__) {
-      clearTimeout(window.__AGY_TASK_COMPLETE_TIMER__);
-      window.__AGY_TASK_COMPLETE_TIMER__ = null;
-    }
     if (window.__AGY_SAVE_TIMER__) {
       clearTimeout(window.__AGY_SAVE_TIMER__);
       window.__AGY_SAVE_TIMER__ = 0;
@@ -2355,104 +2327,6 @@
     }
   }
 
-  const taskVoiceState = {
-    wasRunning: false,
-    lastUrl: location.href,
-    urlChangedAt: 0,
-    userCancelledAt: 0,
-    lastPlayedUrl: ''
-  };
-
-  function stopTaskAudio() {
-    const audio = window.__AGY_TASK_AUDIO__;
-    if (audio) {
-      try {
-        audio.pause();
-        audio.removeAttribute('src');
-        audio.load();
-      } catch (e) {}
-      window.__AGY_TASK_AUDIO__ = null;
-    }
-  }
-
-  function playOneShotTaskAudio(rawUrl, volPercent = 85) {
-    const resolved = resolveMediaUrl(rawUrl);
-    if (!resolved) return;
-    stopTaskAudio();
-    try {
-      const audio = new Audio(resolved);
-      audio.volume = Math.max(0, Math.min(1, (Number.isFinite(Number(volPercent)) ? Number(volPercent) : 85) / 100));
-      window.__AGY_TASK_AUDIO__ = audio;
-      const cleanup = () => {
-        try {
-          audio.pause();
-          audio.removeAttribute('src');
-          audio.load();
-        } catch (e) {}
-        if (window.__AGY_TASK_AUDIO__ === audio) {
-          window.__AGY_TASK_AUDIO__ = null;
-        }
-      };
-      audio.addEventListener('ended', cleanup, { once: true });
-      audio.addEventListener('error', cleanup, { once: true });
-      audio.play().catch(cleanup);
-    } catch (e) {}
-  }
-
-  function playRandomTaskVoice(ignoreEnabled = false) {
-    const st = getState();
-    if (!ignoreEnabled && !st.taskVoiceEnabled) return;
-    const pool = getMediaLibrary('audio');
-    if (pool.length === 0) return;
-    const choices = pool.length > 1
-      ? pool.filter((item) => !isSameMediaUrl(item.url, taskVoiceState.lastPlayedUrl))
-      : pool;
-    const picked = choices[Math.floor(Math.random() * choices.length)] || pool[0];
-    if (!picked || !picked.url) return;
-    taskVoiceState.lastPlayedUrl = picked.url;
-    playOneShotTaskAudio(picked.url, st.taskVoiceVol);
-  }
-  window.__ANTIGRAVITY_TEST_TASK_VOICE__ = () => playRandomTaskVoice(true);
-
-  function syncTaskCompletionVoice() {
-    if (location.href !== taskVoiceState.lastUrl) {
-      taskVoiceState.lastUrl = location.href;
-      taskVoiceState.urlChangedAt = Date.now();
-      taskVoiceState.wasRunning = false;
-      if (window.__AGY_TASK_COMPLETE_TIMER__) {
-        clearTimeout(window.__AGY_TASK_COMPLETE_TIMER__);
-        window.__AGY_TASK_COMPLETE_TIMER__ = null;
-      }
-      return;
-    }
-    const shell = findActiveShell();
-    if (!shell) return;
-    const isRunning = Boolean(shell.querySelector('[data-testid="input-cancel-button"]'));
-    if (isRunning) {
-      if (window.__AGY_TASK_COMPLETE_TIMER__) {
-        clearTimeout(window.__AGY_TASK_COMPLETE_TIMER__);
-        window.__AGY_TASK_COMPLETE_TIMER__ = null;
-      }
-      taskVoiceState.wasRunning = true;
-      return;
-    }
-    if (!taskVoiceState.wasRunning || window.__AGY_TASK_COMPLETE_TIMER__) return;
-    window.__AGY_TASK_COMPLETE_TIMER__ = setTimeout(() => {
-      window.__AGY_TASK_COMPLETE_TIMER__ = null;
-      const curShell = findActiveShell();
-      if (!curShell || curShell.querySelector('[data-testid="input-cancel-button"]')) {
-        return;
-      }
-      taskVoiceState.wasRunning = false;
-      const now = Date.now();
-      if (location.href !== taskVoiceState.lastUrl) return;
-      if (now - taskVoiceState.urlChangedAt < 1200) return;
-      if (now - taskVoiceState.userCancelledAt < 1800) return;
-      if (!curShell.querySelector('[data-testid="agent-response"]')) return;
-      playRandomTaskVoice(false);
-    }, 450);
-  }
-
   const USAGE_DETAIL_RX = /\b(weekly limit|5h limit|gemini models|claude and gpt|resets in)\b/i;
 
   function syncSidebarUsageCard() {
@@ -2518,7 +2392,6 @@
     hookShellMetrics(forceMetrics);
     syncMarkdownTableWrappers();
     syncEmptyGreeting();
-    syncTaskCompletionVoice();
   }
 
   function scheduleTick(mutations) {
@@ -2557,7 +2430,7 @@
     THEMES, BOOT_ASSETS, THEME_KEYS, DEFAULT_THEME_KEY,
     STORAGE_THEME, STORAGE_BUBBLE, STORAGE_INPUT, STORAGE_DIMMING,
     STORAGE_WP_ENABLED, STORAGE_WP_MODE, STORAGE_CUSTOM_WP, STORAGE_CUSTOM_VIDEO,
-    STORAGE_TASK_VOICE_ENABLED, STORAGE_TASK_VOICE_VOL, STORAGE_CUSTOM_GREETINGS,
+    STORAGE_CUSTOM_GREETINGS,
     STORAGE_USER_AVATAR, STORAGE_AGENT_AVATAR, STORAGE_GLASS_BLUR,
     STORAGE_AVATAR_SIZE, STORAGE_AVATAR_RADIUS, STORAGE_BOOT_INTRO,
     STORAGE_SKETCH_REVEAL, STORAGE_TAWA_GREETING,
@@ -2565,9 +2438,9 @@
     escapeHtml, canonicalMediaKey, isSameMediaUrl, deriveMediaName,
     getMediaLibrary, upsertSavedMedia, removeSavedMediaFromStore,
     normalizeGreetingLines, getState, resolveMediaUrl, sanitizeCssUrl,
-    findActiveShell, clearRevealRaf, clearBootTimers, stopBootAudio,
+    findActiveShell, clearRevealRaf, clearBootTimers,
     teardownBootOverlay, scheduleRevealWhenReady, applyTheme,
-    syncEmptyGreeting, playOneShotTaskAudio, playRandomTaskVoice,
+    syncEmptyGreeting,
     mountBootSequence, triggerSketchBloomReveal
   };
 
@@ -2600,22 +2473,8 @@
     clearTimeout(window.__AGY_BLUR_TIMER__);
     window.__AGY_BLUR_TIMER__ = 0;
   }
-  if (window.__AGY_TASK_COMPLETE_TIMER__) {
-    clearTimeout(window.__AGY_TASK_COMPLETE_TIMER__);
-    window.__AGY_TASK_COMPLETE_TIMER__ = null;
-  }
   window.__AGY_SCROLL_AC__ = new AbortController();
   window.addEventListener('storage', invalidateStateCache, { signal: window.__AGY_SCROLL_AC__.signal });
-  document.addEventListener('click', (e) => {
-    if (e.target && typeof e.target.closest === 'function' && e.target.closest('[data-testid="input-cancel-button"]')) {
-      taskVoiceState.userCancelledAt = Date.now();
-    }
-  }, { capture: true, signal: window.__AGY_SCROLL_AC__.signal });
-  document.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 'd') {
-      taskVoiceState.userCancelledAt = Date.now();
-    }
-  }, { capture: true, signal: window.__AGY_SCROLL_AC__.signal });
   window.addEventListener('load', () => scheduleTitleBarSync(), { signal: window.__AGY_SCROLL_AC__.signal });
   window.addEventListener('focus', () => syncTitleBarOverlay(), { signal: window.__AGY_SCROLL_AC__.signal });
   document.addEventListener('visibilitychange', () => {

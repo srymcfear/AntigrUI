@@ -11,8 +11,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     STORAGE_WP_MODE,
     STORAGE_CUSTOM_WP,
     STORAGE_CUSTOM_VIDEO,
-    STORAGE_TASK_VOICE_ENABLED,
-    STORAGE_TASK_VOICE_VOL,
     STORAGE_CUSTOM_GREETINGS,
     STORAGE_USER_AVATAR,
     STORAGE_AGENT_AVATAR,
@@ -37,8 +35,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     sanitizeCssUrl,
     applyTheme,
     syncEmptyGreeting,
-    playOneShotTaskAudio,
-    playRandomTaskVoice,
     mountBootSequence,
     triggerSketchBloomReveal,
   } = ctx;
@@ -186,15 +182,11 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <input id="agy-greeting-toggle" type="checkbox" ${st.tawaGreeting ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
                 Câu chào Custom
               </label>
-              <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
-                <input id="agy-task-voice-toggle" type="checkbox" ${st.taskVoiceEnabled ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Voice xong Task
-              </label>
               <span id="agy-upload-status" style="font-size: 11.5px; color: #93c5fd;"></span>
             </div>
             <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
               <button id="agy-custom-vg-toggle" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">
-                Tùy chỉnh Voice &amp; Câu chào ▾
+                Tùy chỉnh Câu chào ▾
               </button>
               <button id="agy-replay-boot-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">
                 Replay Intro
@@ -204,26 +196,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               </button>
             </div>
           </div>
-          <div id="agy-custom-vg-box" style="display: none; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08);">
-            <div style="display: flex; flex-direction: column; gap: 8px; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px;">
-              <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
-                <span style="font-size: 12.5px; font-weight: 600; color: #f4f4f5;">Voice báo xong Task (Random)</span>
-                <div style="display: flex; align-items: center; gap: 6px;">
-                  <button id="agy-task-voice-test" type="button" title="Nghe thử ngẫu nhiên" style="padding: 4px 8px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); color: #e4e4e7; font-size: 11.5px; cursor: pointer;">🎲 Test</button>
-                  <label style="padding: 4px 9px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 11.5px; cursor: pointer; white-space: nowrap;">
-                    Thêm Voice
-                    <input id="agy-task-voice-upload" type="file" multiple accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac" style="display: none;" />
-                  </label>
-                </div>
-              </div>
-              <div style="display: flex; align-items: center; gap: 8px;">
-                <span style="font-size: 11.5px; color: #a1a1aa;">Âm lượng</span>
-                <input id="agy-task-voice-vol" type="range" min="0" max="100" value="${st.taskVoiceVol}" style="flex: 1; cursor: pointer; accent-color: ${mainTheme.primary}; height: 5px;" />
-                <span id="agy-task-voice-vol-val" style="min-width: 34px; text-align: right; font-size: 11.5px; color: #d4d4d8;">${st.taskVoiceVol}%</span>
-              </div>
-              <div id="agy-task-voice-list" style="display: flex; flex-direction: column; gap: 5px; max-height: 112px; overflow-y: auto;"></div>
-              <div style="font-size: 11px; color: #71717a;">Chỉ tạo Audio khi tác vụ vừa xong rồi tự hủy (0 MB RAM khi rảnh).</div>
-            </div>
+          <div id="agy-custom-vg-box" style="display: none; grid-template-columns: 1fr; gap: 14px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08);">
             <div style="display: flex; flex-direction: column; gap: 8px; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px;">
               <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
                 <span style="font-size: 12.5px; font-weight: 600; color: #f4f4f5;">Câu chào Custom (mỗi dòng 1 câu)</span>
@@ -237,7 +210,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             </div>
           </div>
           <div id="agy-import-box" style="display: none; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.08);">
-            <textarea id="agy-import-text" rows="3" placeholder='Paste exported theme config JSON here (e.g. {"themeName":"WLOP Cosmic","dimming":45,...})' style="width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.35); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 8px; padding: 8px 10px; font-family: monospace; font-size: 12px; resize: vertical;"></textarea>
+            <textarea id="agy-import-text" rows="3" placeholder='Paste exported theme config JSON here (e.g. {"themeName":"Jinx Live","dimming":45,...})' style="width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.35); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 8px; padding: 8px 10px; font-family: monospace; font-size: 12px; resize: vertical;"></textarea>
             <div style="display: flex; justify-content: flex-end; align-items: center; gap: 8px;">
               <span id="agy-import-msg" style="font-size: 12px; color: #fca5a5;"></span>
               <button id="agy-import-apply" type="button" style="padding: 5px 12px; border-radius: 7px; background: ${mainTheme.primary}; color: #090d16; font-weight: 600; font-size: 12px; border: none; cursor: pointer;">Apply JSON</button>
@@ -442,7 +415,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         syncModeButtons('video');
         if (wpToggle) wpToggle.checked = true;
         if (uploadStatus) {
-          uploadStatus.textContent = hasVid ? '' : 'Hãy chọn Furina Live hoặc một Video đã lưu bên dưới';
+          uploadStatus.textContent = hasVid ? '' : 'Hãy chọn Jinx Live hoặc một Video đã lưu bên dưới';
         }
         renderPresetsSection();
       });
@@ -786,7 +759,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             throw new Error('Config must be a JSON object');
           }
           const allowed = {};
-          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'sketchReveal', 'tawaGreeting'];
+          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'sketchReveal', 'tawaGreeting'];
           keys.forEach((k) => {
             if (parsed[k] !== undefined) allowed[k] = parsed[k];
           });
@@ -816,8 +789,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       localStorage.removeItem(STORAGE_BOOT_INTRO);
       localStorage.removeItem(STORAGE_SKETCH_REVEAL);
       localStorage.removeItem(STORAGE_TAWA_GREETING);
-      localStorage.removeItem(STORAGE_TASK_VOICE_ENABLED);
-      localStorage.removeItem(STORAGE_TASK_VOICE_VOL);
       localStorage.removeItem(STORAGE_CUSTOM_GREETINGS);
       const defTh = THEMES[DEFAULT_THEME_KEY] || {};
       const defMode = defTh.wallpaperVideo ? 'video' : 'image';
@@ -830,8 +801,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         wpMode: defMode,
         customWp: '',
         customVideo: '',
-        taskVoiceEnabled: true,
-        taskVoiceVol: 85,
         customGreetings: [],
         userAvatar: '',
         agentAvatar: '',
@@ -846,11 +815,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       if (bootToggle) bootToggle.checked = true;
       if (sketchToggle) sketchToggle.checked = true;
       if (greetingToggle) greetingToggle.checked = true;
-      if (taskVoiceToggle) taskVoiceToggle.checked = true;
-      if (taskVoiceVolSlider) taskVoiceVolSlider.value = 85;
-      if (taskVoiceVolVal) taskVoiceVolVal.textContent = '85%';
       if (greetingLinesEl) greetingLinesEl.value = '';
-      renderTaskVoiceList();
       window.__AGY_GREETING_NEED_FRESH__ = true;
       syncEmptyGreeting();
       if (uploadStatus) uploadStatus.textContent = '';
@@ -886,101 +851,18 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       updateInputPreviews(DEFAULT_THEME_KEY);
     });
 
-    const taskVoiceToggle = container.querySelector('#agy-task-voice-toggle');
     const customVgToggle = container.querySelector('#agy-custom-vg-toggle');
     const customVgBox = container.querySelector('#agy-custom-vg-box');
-    const taskVoiceUpload = container.querySelector('#agy-task-voice-upload');
-    const taskVoiceTestBtn = container.querySelector('#agy-task-voice-test');
-    const taskVoiceVolSlider = container.querySelector('#agy-task-voice-vol');
-    const taskVoiceVolVal = container.querySelector('#agy-task-voice-vol-val');
-    const taskVoiceListEl = container.querySelector('#agy-task-voice-list');
     const greetingLinesEl = container.querySelector('#agy-greeting-lines');
     const greetingSaveBtn = container.querySelector('#agy-greeting-save');
     const greetingResetBtn = container.querySelector('#agy-greeting-reset');
     const greetingMsgEl = container.querySelector('#agy-greeting-msg');
 
-    function renderTaskVoiceList() {
-      if (!taskVoiceListEl) return;
-      const voices = getMediaLibrary('audio');
-      if (voices.length === 0) {
-        taskVoiceListEl.innerHTML = `<div style="font-size: 11.5px; color: #71717a; padding: 6px 2px;">Chưa có file âm thanh nào. Bấm "Thêm Voice" hoặc thả file .mp3/.wav/.ogg/.m4a vào thư mục <code style="color:#d4d4d8;">themes/user_media/</code>.</div>`;
-        return;
-      }
-      taskVoiceListEl.innerHTML = voices.map((v, idx) => `
-        <div style="display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.10); background: rgba(255,255,255,0.03);">
-          <span style="font-size: 10.5px; color: #93c5fd; min-width: 16px;">#${idx + 1}</span>
-          <span style="flex: 1; font-size: 11.5px; color: #e4e4e7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${escapeHtml(v.name)}">${escapeHtml(v.name)}</span>
-          <button type="button" class="agy-tv-play-btn" data-url="${escapeHtml(v.url)}" title="Nghe thử" style="padding: 2px 6px; border-radius: 5px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); color: #e4e4e7; font-size: 10.5px; cursor: pointer;">▶</button>
-          <button type="button" class="agy-tv-del-btn" data-url="${escapeHtml(v.url)}" title="Xóa voice" style="padding: 2px 6px; border-radius: 5px; background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.28); color: #fca5a5; font-size: 10.5px; cursor: pointer;">✕</button>
-        </div>
-      `).join('');
-
-      taskVoiceListEl.querySelectorAll('.agy-tv-play-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const url = btn.dataset.url || '';
-          if (url) playOneShotTaskAudio(url, getState().taskVoiceVol);
-        });
-      });
-      taskVoiceListEl.querySelectorAll('.agy-tv-del-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const url = btn.dataset.url || '';
-          if (url) deleteSavedMediaItem('audio', url);
-        });
-      });
-    }
-
-    if (taskVoiceToggle) {
-      taskVoiceToggle.addEventListener('change', (e) => {
-        applyTheme({ taskVoiceEnabled: e.target.checked });
-      });
-    }
-    if (taskVoiceVolSlider) {
-      taskVoiceVolSlider.addEventListener('input', (e) => {
-        const v = parseInt(e.target.value, 10);
-        if (taskVoiceVolVal) taskVoiceVolVal.textContent = v + '%';
-        applyTheme({ taskVoiceVol: v }, { debounceSave: true });
-      });
-    }
-    if (taskVoiceTestBtn) {
-      taskVoiceTestBtn.addEventListener('click', () => {
-        playRandomTaskVoice(true);
-      });
-    }
-    if (taskVoiceUpload) {
-      taskVoiceUpload.addEventListener('change', async (e) => {
-        const files = Array.from((e.target && e.target.files) || []);
-        if (files.length === 0) return;
-        if (uploadStatus) uploadStatus.textContent = `Đang nạp ${files.length} voice...`;
-        let nextVoices = getMediaLibrary('audio');
-        for (const file of files) {
-          const uploaded = await uploadMediaToServer(file, 'task_voice.mp3');
-          let mediaUrl = uploaded && uploaded.url ? uploaded.url : '';
-          const displayName = (uploaded && uploaded.name) || file.name || 'Task Voice';
-          if (!mediaUrl) {
-            mediaUrl = await new Promise((resolve) => {
-              const reader = new FileReader();
-              reader.onload = () => resolve(String(reader.result || ''));
-              reader.onerror = () => resolve('');
-              reader.readAsDataURL(file);
-            });
-          }
-          if (mediaUrl) {
-            nextVoices = upsertSavedMedia('audio', { url: mediaUrl, name: displayName, addedAt: Date.now() });
-          }
-        }
-        taskVoiceUpload.value = '';
-        applyTheme({ taskVoices: nextVoices, taskVoiceEnabled: true });
-        if (taskVoiceToggle) taskVoiceToggle.checked = true;
-        if (uploadStatus) uploadStatus.textContent = `Đã thêm ${files.length} voice (${nextVoices.length} tổng)!`;
-        renderTaskVoiceList();
-      });
-    }
-
     if (customVgToggle && customVgBox) {
       customVgToggle.addEventListener('click', () => {
         const isHidden = customVgBox.style.display === 'none';
         customVgBox.style.display = isHidden ? 'grid' : 'none';
-        customVgToggle.textContent = isHidden ? 'Tùy chỉnh Voice & Câu chào ▴' : 'Tùy chỉnh Voice & Câu chào ▾';
+        customVgToggle.textContent = isHidden ? 'Tùy chỉnh Câu chào ▴' : 'Tùy chỉnh Câu chào ▾';
       });
     }
     if (greetingSaveBtn && greetingLinesEl) {
@@ -1011,7 +893,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 
     async function deleteSavedMediaItem(kind, targetUrl) {
       const isVideo = kind === 'video';
-      const isAudio = kind === 'audio';
       const base = window.__AGY_MEDIA_BASE_URL__ ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '') : '';
       if (base && canonicalMediaKey(targetUrl).startsWith('user_media/')) {
         try {
@@ -1031,21 +912,17 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 
       const nextList = removeSavedMediaFromStore(kind, targetUrl);
       const curSt = getState();
-      const patch = isVideo ? { savedVideos: nextList } : (isAudio ? { taskVoices: nextList } : { savedImages: nextList });
+      const patch = isVideo ? { savedVideos: nextList } : { savedImages: nextList };
       if (isVideo && isSameMediaUrl(curSt.customVideo, targetUrl)) {
         patch.customVideo = '';
-      } else if (!isVideo && !isAudio && isSameMediaUrl(curSt.customWp, targetUrl)) {
+      } else if (!isVideo && isSameMediaUrl(curSt.customWp, targetUrl)) {
         patch.customWp = '';
       }
       applyTheme(patch);
       if (uploadStatus) {
-        uploadStatus.textContent = isVideo ? 'Đã xóa video khỏi thư viện!' : (isAudio ? 'Đã xóa voice khỏi danh sách!' : 'Đã xóa ảnh khỏi thư viện!');
+        uploadStatus.textContent = isVideo ? 'Đã xóa video khỏi thư viện!' : 'Đã xóa ảnh khỏi thư viện!';
       }
-      if (isAudio) {
-        renderTaskVoiceList();
-      } else {
-        renderPresetsSection();
-      }
+      renderPresetsSection();
     }
 
     function renderPresetsSection() {
@@ -1218,7 +1095,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     }
 
     renderPresetsSection();
-    renderTaskVoiceList();
 
     (async () => {
       const base = window.__AGY_MEDIA_BASE_URL__ ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '') : '';
@@ -1232,12 +1108,10 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         if (info && info.ok) {
           window.__AGY_USER_MEDIA__ = {
             images: Array.isArray(info.images) ? info.images : [],
-            videos: Array.isArray(info.videos) ? info.videos : [],
-            audios: Array.isArray(info.audios) ? info.audios : []
+            videos: Array.isArray(info.videos) ? info.videos : []
           };
           if (document.body.contains(container)) {
             renderPresetsSection();
-            renderTaskVoiceList();
           }
         }
       } catch (err) {}

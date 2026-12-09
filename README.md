@@ -30,12 +30,12 @@ Hệ thống vận hành theo mô hình hai lớp tách biệt nhằm giữ ổn
 ## Tính năng chính
 
 - **Chế độ nền Ảnh tĩnh và Video động tách biệt:** Quản lý riêng danh sách ảnh tĩnh và video đã tải lên; tự động lưu lịch sử mỗi khi chọn tệp mới, hỗ trợ xem trước và xóa trực tiếp từng mục khỏi ổ cứng. Khi tải video qua Theme Studio hoặc thả `.mp4`/`.webm`/`.mov` vào `themes/user_media/`, video sẽ tự động đặt làm hình nền động mặc định mỗi lần mở Antigravity.
-- **Preset mặc định đi kèm:** Bao gồm `Gemini-chan Live`, `Furina Live`, `WLOP Cosmic` và `Midnight Obsidian` (dùng ảnh nền WebP siêu nhẹ hoặc Pure CSS; bạn có thể tự tải thêm bất kỳ video `.mp4`/`.webm`/`.mov` hoặc ảnh tĩnh nào qua nút **Chọn Ảnh / Video** trong Theme Studio).
+- **Preset mặc định duy nhất — `Jinx Live`:** Bảng màu Neon Xanh Cyan (`#38bdf8`) & Hồng Magenta (`#f43f8e`) kiểu Jinx/Arcane, trỏ mặc định tới tệp video cục bộ `themes/assets/jinx-bg.mp4` (tự dự phòng nền gradient `pureBg` nếu chưa chép video, và được `.gitignore` để không phình Git).
+- **Bộ phông chữ công nghệ + Graffiti ngoại tuyến (hỗ trợ đầy đủ tiếng Việt):** Toàn bộ giao diện UI/sidebar/chat/Studio sử dụng phông công nghệ vát cạnh **Chakra Petch** (`400/500/600/700`, vẫn giữ monospace cho khối code/Monaco Editor), kết hợp phông Graffiti đường phố **Sedgwick Ave Display** cho Boot HUD `JOIN FEAR` và câu chào màn hình trống — tất cả nạp lười ngoại tuyến qua Local HTTP Media Server (`/assets/fonts/*.woff2`).
 - **Thẻ `Usage` ở sidebar đồng bộ kính trong suốt:** Tự động nhận diện hộp `Usage` của Antigravity (`syncSidebarUsageCard()`, 0 `:has()`, 0 live `backdrop-filter`), phủ nền trong suốt ăn khớp theme hiện tại và giữ khoảng cách không đè lên nút **Custom theme**.
 - **Hiệu ứng vẽ nét và loang màu (Sketch Reveal):** Trích xuất đường nét trực tiếp từ khung hình video hoặc ảnh nền hiện tại qua thuật toán biên cạnh đa kênh màu kết hợp làm mượt đường cong (nạp lười qua `engine/reveal.js`).
-- **Màn hình khởi động (JOIN FEAR Boot HUD):** Giao diện khởi động Starfield mang thương hiệu **FEAR** (`JOIN FEAR` / `FEAR-01`), có thể bật/tắt hoặc phát lại từ bảng cài đặt (nạp lười qua `engine/boot.js`). Không kèm voice mặc định — chỉ phát âm thanh do bạn tự thêm.
-- **Câu chào tùy chỉnh (Custom Greeting):** Cho phép tự soạn danh sách câu chào ngẫu nhiên hiển thị trên màn hình hội thoại trống bằng bộ phông chữ viết tay Mali nạp lười ngoại tuyến.
-- **Âm thanh báo hoàn thành tác vụ (Task Voice):** Hỗ trợ nạp nhiều tệp âm thanh (`.mp3`, `.wav`, `.ogg`, `.m4a`, `.aac`, `.flac`) qua nút **Thêm Voice** hoặc thả vào `themes/user_media/`, phát ngẫu nhiên khi tác vụ kết thúc và giải phóng đối tượng âm thanh ngay sau khi phát xong (mặc định trống, không kèm voice Tawa).
+- **Màn hình khởi động (`JOIN FEAR` Boot HUD — im lặng 100%):** Giao diện khởi động Starfield mang thương hiệu **FEAR** (`JOIN FEAR` / `FEAR-01`), có thể bật/tắt hoặc phát lại từ bảng cài đặt (nạp lười qua `engine/boot.js`). Đã gỡ bỏ hoàn toàn mọi voice và âm thanh hệ thống.
+- **Câu chào tùy chỉnh (Custom Greeting):** Cho phép tự soạn danh sách câu chào ngẫu nhiên hiển thị trên màn hình hội thoại trống bằng phông chữ Graffiti nổi bật.
 - **Tùy biến khung chat và ảnh đại diện:** Thay đổi khung nhập liệu, bong bóng tin nhắn, ảnh đại diện User/Agent (tự nén WebP), độ tối nền và độ mờ kính (nạp lười qua `engine/studio.js`).
 
 ---

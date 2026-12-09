@@ -248,7 +248,11 @@ fn normalize_rel_asset(trimmed: &str) -> String {
         .to_string()
 }
 
-pub fn resolve_asset_value(value: &Value, themes_dir: &Path) -> Result<Value> {
+fn resolve_asset_value_inner(
+    value: &Value,
+    themes_dir: &Path,
+    allow_missing_local: bool,
+) -> Result<Value> {
     let Some(s) = value.as_str() else {
         return Ok(value.clone());
     };
@@ -274,6 +278,9 @@ pub fn resolve_asset_value(value: &Value, themes_dir: &Path) -> Result<Value> {
         .unwrap_or_default();
 
     if !asset_path.is_file() {
+        if allow_missing_local {
+            return Ok(Value::String(normalize_rel_asset(trimmed)));
+        }
         return Err(format!(
             "Theme asset not found: {} (resolved: {})",
             trimmed,
@@ -291,15 +298,31 @@ pub fn resolve_asset_value(value: &Value, themes_dir: &Path) -> Result<Value> {
     Ok(Value::String(normalize_rel_asset(trimmed)))
 }
 
+pub fn resolve_asset_value(value: &Value, themes_dir: &Path) -> Result<Value> {
+    resolve_asset_value_inner(value, themes_dir, false)
+}
+
 pub fn build_boot_assets(themes_dir: &Path) -> Result<Map<String, Value>> {
     let mut boot = Map::new();
 
     let lazy_candidates = [
         ("starfieldBg", "assets/starfield-boot-bg.jpg"),
         ("agyColorIcon", "assets/agy-icon-color.png"),
-        ("greetingFontVi", "assets/fonts/mali-500-vi.woff2"),
-        ("greetingFontLatinExt", "assets/fonts/mali-500-latin-ext.woff2"),
-        ("greetingFontLatin", "assets/fonts/mali-500-latin.woff2"),
+        ("graffitiFontVi", "assets/fonts/sedgwick-400-vi.woff2"),
+        ("graffitiFontLatinExt", "assets/fonts/sedgwick-400-latin-ext.woff2"),
+        ("graffitiFontLatin", "assets/fonts/sedgwick-400-latin.woff2"),
+        ("techFont400Vi", "assets/fonts/chakra-400-vi.woff2"),
+        ("techFont400LatinExt", "assets/fonts/chakra-400-latin-ext.woff2"),
+        ("techFont400Latin", "assets/fonts/chakra-400-latin.woff2"),
+        ("techFont500Vi", "assets/fonts/chakra-500-vi.woff2"),
+        ("techFont500LatinExt", "assets/fonts/chakra-500-latin-ext.woff2"),
+        ("techFont500Latin", "assets/fonts/chakra-500-latin.woff2"),
+        ("techFont600Vi", "assets/fonts/chakra-600-vi.woff2"),
+        ("techFont600LatinExt", "assets/fonts/chakra-600-latin-ext.woff2"),
+        ("techFont600Latin", "assets/fonts/chakra-600-latin.woff2"),
+        ("techFont700Vi", "assets/fonts/chakra-700-vi.woff2"),
+        ("techFont700LatinExt", "assets/fonts/chakra-700-latin-ext.woff2"),
+        ("techFont700Latin", "assets/fonts/chakra-700-latin.woff2"),
     ];
     for (key, rel) in lazy_candidates {
         let full = themes_dir.join(rel);
@@ -339,7 +362,8 @@ pub fn build_payload(opts: &BuildOptions) -> Result<BuildReport> {
         let mut copied = cfg_obj.clone();
         for key in ASSET_KEYS {
             if let Some(val) = copied.get(*key) {
-                let resolved = resolve_asset_value(val, themes_dir)?;
+                let allow_missing_local = *key == "wallpaperVideo";
+                let resolved = resolve_asset_value_inner(val, themes_dir, allow_missing_local)?;
                 copied.insert((*key).to_string(), resolved);
             }
         }
@@ -477,15 +501,7 @@ mod tests {
         })
         .expect("build_payload should succeed on real repo assets");
 
-        assert_eq!(
-            report.theme_names,
-            vec![
-                "Gemini-chan Live",
-                "Furina Live",
-                "WLOP Cosmic",
-                "Midnight Obsidian"
-            ]
-        );
+        assert_eq!(report.theme_names, vec!["Jinx Live"]);
         assert!(
             report.size_bytes < 120_000,
             "Split & compacted Lazy HTTP payload should be < 120 KB, got {} bytes",
@@ -516,16 +532,19 @@ mod tests {
         assert!(!compiled.contains(BUILD_VER_PLACEHOLDER));
         assert!(compiled.contains("data:image/svg+xml,"));
         assert!(!compiled.contains("data:font/woff2;base64,"));
-        assert!(compiled.contains("assets/fonts/mali-500-vi.woff2"));
-        assert!(compiled.contains("assets/wlop_cosmic_2k.webp"));
-        assert!(compiled.contains("assets/wallpapergeminichan-poster.webp"));
-        assert!(compiled.contains("assets/furina-poster.webp"));
+        assert!(compiled.contains("assets/jinx-bg.mp4"));
+        assert!(compiled.contains("assets/fonts/chakra-400-vi.woff2"));
+        assert!(compiled.contains("assets/fonts/sedgwick-400-vi.woff2"));
+        assert!(!compiled.contains("mali-500"));
         assert!(!compiled.contains("wallpapergeminichan.mp4"));
         assert!(!compiled.contains("furina-bg.mp4"));
-        assert!(!compiled.contains("tawa_voice1.mp3"));
+        assert!(!compiled.contains("tawa_voice"));
+        assert!(!compiled.contains("playRandomTaskVoice"));
 
         let summaries = list_themes(&paths.themes_json).unwrap();
-        assert_eq!(summaries.len(), 4);
+        assert_eq!(summaries.len(), 1);
+        assert_eq!(summaries[0].name, "Jinx Live");
+        assert!(summaries[0].has_video);
     }
 
     #[test]

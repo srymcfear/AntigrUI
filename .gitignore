@@ -13,6 +13,11 @@ TAWA_MOD_NOTES.md
 themes/user_media/*
 !themes/user_media/.gitkeep
 
+# Local bundled live wallpaper videos (e.g. themes/assets/jinx-bg.mp4)
+themes/assets/*.mp4
+themes/assets/*.webm
+themes/assets/*.mov
+
 # OS / Python / Node junk
 __pycache__/
 *.pyc

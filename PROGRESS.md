@@ -1,6 +1,6 @@
 # PROGRESS — Antigravity Custom Theme Engine (Tawa Rust Edition)
 
-## Phase Hiện Tại: **P8 — FEAR Boot HUD, Translucent Sidebar Usage Card, Drop-In Default Video & Clean Audio (HOÀN TẤT 100%)**
+## Phase Hiện Tại: **P9 — Silent Engine (0 Voice), Jinx Live Single Preset (`assets/jinx-bg.mp4`) & Hybrid Tech/Graffiti Fonts (HOÀN TẤT 100%)**
 
 | Phase | Trạng Thái | Commit Hash | Bằng Chứng Nghiệm Thu |
 | :--- | :--- | :--- | :--- |
@@ -12,7 +12,8 @@
 | P5 Zero-Tradeoff Perf, CPU, RAM & ROM Optimization (D9–D11) | 🟢 Hoàn tất | `4b84665` | Tách 3 lazy JS (`studio.js`, `boot.js`, `reveal.js`), Lazy HTTP font Mali, `compact_js`; `getState()` RAM cache, `<style id="antigravity-custom-theme-metrics">`, `canvas.toBlob()` + `__AGY_BLUR_GEN__`, `scheduleTick` `180ms` throttle; blocking `MediaServer::accept()` (`5s Idle CPU = 0.0000s`). |
 | P6 Security, Reliability, Cross-Platform & Lint Hardening (D12–D14) | 🟢 Hoàn tất | `d095494` | Token phiên `X-Agy-Token` + `Origin` allowlist + upload extension whitelist (`415`) + giới hạn 32 request (`503`) ở `MediaServer`; `Mutex` + unique `.tmp` cho `save_config_merge`; `compact_js` bảo toàn template literal/regex; chống inject kép `Page.frameNavigated`; siết filter CDP; hoàn thiện `setsid`/systemd/plist Unix; đồng bộ `README.md`/`AGENTS.md`. |
 | P7 Remove Sample MP4s, ETag/304, O(1) Greeting Cache & Poison-Safe Locks (D15) | 🟢 Hoàn tất | `e2c20d3` | Loại bỏ hoàn toàn `wallpapergeminichan.mp4` & `furina-bg.mp4` (20.8 MB) khỏi Git history và `themes.json` (dùng ảnh WebP nhẹ mặc định), fallback poster WebP ở `engine/core.js`, cache `__AGY_GREETING_EL__` trong `syncEmptyGreeting`, `ETag` + `304 Not Modified` ở `serve_file`, bỏ toàn bộ `.lock().unwrap()` runtime. `cargo test` **22/22 PASS**, `cargo clippy --all-targets -- -D warnings` **0 warning**, `node --check` 4/4 PASS. |
-| P8 FEAR Boot HUD, Sidebar Usage Glass, Drop-In Default Video & Clean Audio (D16) | 🟢 Hoàn tất | P8 | Đổi Boot HUD sang **JOIN FEAR** / `FEAR-01`; xóa 5 file Tawa `.mp3` mặc định (giữ `themes/user_media/.gitkeep`, 0 lỗi 404); tự kích hoạt video trong `themes/user_media/` làm nền động mặc định; thêm `syncSidebarUsageCard()` + CSS trong suốt (0 `:has()`, 0 live `backdrop-filter`) chống đè `#agy-custom-theme-sidebar-btn`. |
+| P8 FEAR Boot HUD, Sidebar Usage Glass, Drop-In Default Video & Clean Audio (D16) | 🟢 Hoàn tất | `8475fc9` | Đổi Boot HUD sang **JOIN FEAR** / `FEAR-01`; xóa 5 file Tawa `.mp3` mặc định (giữ `themes/user_media/.gitkeep`, 0 lỗi 404); tự kích hoạt video trong `themes/user_media/` làm nền động mặc định; thêm `syncSidebarUsageCard()` + CSS trong suốt (0 `:has()`, 0 live `backdrop-filter`) chống đè `#agy-custom-theme-sidebar-btn`. |
+| P9 Silent Engine, Jinx Live Default (`jinx-bg.mp4`) & Tech/Graffiti Fonts (D17) | 🟢 Hoàn tất | P9 | Xóa sạch 100% voice & WebAudio beep (`core.js`, `studio.js`, `boot.js`); tinh gọn `themes.json` còn 1 preset duy nhất `Jinx Live` (`assets/jinx-bg.mp4` + Neon Cyan/Magenta, xóa ảnh/font cũ); tích hợp ngoại tuyến **Chakra Petch** (UI công nghệ) + **Sedgwick Ave Display** (Graffiti cho Boot HUD & câu chào, hỗ trợ tiếng Việt). |
 
 ## Bảng Đối Chứng Thực Tế Trước – Sau (Baseline P0 → P5)
 

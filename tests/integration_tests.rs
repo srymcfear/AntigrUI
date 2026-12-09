@@ -105,17 +105,10 @@ fn cli_help_version_and_themes_list() {
         .expect("run agy-theme themes");
     assert!(themes_out.status.success());
     let themes_text = String::from_utf8_lossy(&themes_out.stdout);
-    for expected in [
-        "Gemini-chan Live",
-        "Furina Live",
-        "WLOP Cosmic",
-        "Midnight Obsidian",
-    ] {
-        assert!(
-            themes_text.contains(expected),
-            "Missing theme preset '{expected}' in output:\n{themes_text}"
-        );
-    }
+    assert!(
+        themes_text.contains("Jinx Live"),
+        "Missing theme preset 'Jinx Live' in output:\n{themes_text}"
+    );
 }
 
 #[test]
@@ -149,21 +142,22 @@ fn cli_build_lazy_http_payload_and_syntax_check() {
     assert!(!compiled.contains(r#"/*__BUILD_VER_PLACEHOLDER__*/"dev""#));
     assert!(compiled.contains("data:image/svg+xml,"));
     assert!(!compiled.contains("data:font/woff2;base64,"));
-    assert!(compiled.contains("assets/fonts/mali-500-vi.woff2"));
 
     for rel_asset in [
-        "assets/wlop_cosmic_2k.webp",
-        "assets/wallpapergeminichan-poster.webp",
-        "assets/furina-poster.webp",
+        "assets/jinx-bg.mp4",
+        "assets/fonts/chakra-400-vi.woff2",
+        "assets/fonts/sedgwick-400-vi.woff2",
     ] {
         assert!(
             compiled.contains(rel_asset),
             "Missing Lazy HTTP asset path '{rel_asset}'"
         );
     }
+    assert!(!compiled.contains("mali-500"));
     assert!(!compiled.contains("wallpapergeminichan.mp4"));
     assert!(!compiled.contains("furina-bg.mp4"));
-    assert!(!compiled.contains("tawa_voice1.mp3"));
+    assert!(!compiled.contains("tawa_voice"));
+    assert!(!compiled.contains("playRandomTaskVoice"));
 
     assert!(
         !compiled.contains(":has("),
