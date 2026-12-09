@@ -4,9 +4,7 @@ Trình tùy biến giao diện nền động, màn hình khởi động **`JOIN 
 
 Dự án chạy bằng **2 binary Rust native siêu nhẹ** (`agy-theme` & `agy-theme-daemon`), không cần `Node.js` hay `Python` khi vận hành, tiêu thụ **~1 MB RAM**, **0% Idle CPU**, **im lặng 100% (không voice/âm thanh)** và nạp tài nguyên theo nhu cầu (**Lazy HTTP**).
 
-![Minh họa giao diện AntigraUI](docs/demo.webp)
-
-> Mã nguồn kế thừa kiến trúc nền từ [antigravity-custom-theme-skill](https://github.com/giakiet22102006/antigravity-custom-theme-skill) (MIT) và [antigravity-custom-theme-mod](https://github.com/furinamikuvn/antigravity-custom-theme-mod), đã được tối ưu hóa toàn diện về bảo mật, hiệu năng và nhận diện **Jinx Live / FEAR**.
+> Mã nguồn kế thừa kiến trúc nền từ [antigravity-custom-theme-skill](https://github.com/giakiet22102006/antigravity-custom-theme-skill) (MIT) và [antigravity-custom-theme-mod](https://github.com/furinamikuvn/antigravity-custom-theme-mod), đã được tối ưu hóa toàn diện về bảo mật, hiệu năng .
 
 ---
 
