@@ -29,12 +29,13 @@ Hệ thống vận hành theo mô hình hai lớp tách biệt nhằm giữ ổn
 
 ## Tính năng chính
 
-- **Chế độ nền Ảnh tĩnh và Video động tách biệt:** Quản lý riêng danh sách ảnh tĩnh và video đã tải lên; tự động lưu lịch sử mỗi khi chọn tệp mới, hỗ trợ xem trước và xóa trực tiếp từng mục khỏi ổ cứng.
+- **Chế độ nền Ảnh tĩnh và Video động tách biệt:** Quản lý riêng danh sách ảnh tĩnh và video đã tải lên; tự động lưu lịch sử mỗi khi chọn tệp mới, hỗ trợ xem trước và xóa trực tiếp từng mục khỏi ổ cứng. Khi tải video qua Theme Studio hoặc thả `.mp4`/`.webm`/`.mov` vào `themes/user_media/`, video sẽ tự động đặt làm hình nền động mặc định mỗi lần mở Antigravity.
 - **Preset mặc định đi kèm:** Bao gồm `Gemini-chan Live`, `Furina Live`, `WLOP Cosmic` và `Midnight Obsidian` (dùng ảnh nền WebP siêu nhẹ hoặc Pure CSS; bạn có thể tự tải thêm bất kỳ video `.mp4`/`.webm`/`.mov` hoặc ảnh tĩnh nào qua nút **Chọn Ảnh / Video** trong Theme Studio).
+- **Thẻ `Usage` ở sidebar đồng bộ kính trong suốt:** Tự động nhận diện hộp `Usage` của Antigravity (`syncSidebarUsageCard()`, 0 `:has()`, 0 live `backdrop-filter`), phủ nền trong suốt ăn khớp theme hiện tại và giữ khoảng cách không đè lên nút **Custom theme**.
 - **Hiệu ứng vẽ nét và loang màu (Sketch Reveal):** Trích xuất đường nét trực tiếp từ khung hình video hoặc ảnh nền hiện tại qua thuật toán biên cạnh đa kênh màu kết hợp làm mượt đường cong (nạp lười qua `engine/reveal.js`).
-- **Màn hình khởi động (Boot HUD):** Giao diện khởi động Starfield kèm 4 đoạn voice Arisu-Tawa, có thể bật/tắt hoặc phát lại từ bảng cài đặt (nạp lười qua `engine/boot.js`).
+- **Màn hình khởi động (JOIN FEAR Boot HUD):** Giao diện khởi động Starfield mang thương hiệu **FEAR** (`JOIN FEAR` / `FEAR-01`), có thể bật/tắt hoặc phát lại từ bảng cài đặt (nạp lười qua `engine/boot.js`). Không kèm voice mặc định — chỉ phát âm thanh do bạn tự thêm.
 - **Câu chào tùy chỉnh (Custom Greeting):** Cho phép tự soạn danh sách câu chào ngẫu nhiên hiển thị trên màn hình hội thoại trống bằng bộ phông chữ viết tay Mali nạp lười ngoại tuyến.
-- **Âm thanh báo hoàn thành tác vụ (Task Voice):** Hỗ trợ nạp nhiều tệp âm thanh (`.mp3`, `.wav`, `.ogg`, `.m4a`, `.aac`, `.flac`), phát ngẫu nhiên khi tác vụ kết thúc và giải phóng đối tượng âm thanh ngay sau khi phát xong.
+- **Âm thanh báo hoàn thành tác vụ (Task Voice):** Hỗ trợ nạp nhiều tệp âm thanh (`.mp3`, `.wav`, `.ogg`, `.m4a`, `.aac`, `.flac`) qua nút **Thêm Voice** hoặc thả vào `themes/user_media/`, phát ngẫu nhiên khi tác vụ kết thúc và giải phóng đối tượng âm thanh ngay sau khi phát xong (mặc định trống, không kèm voice Tawa).
 - **Tùy biến khung chat và ảnh đại diện:** Thay đổi khung nhập liệu, bong bóng tin nhắn, ảnh đại diện User/Agent (tự nén WebP), độ tối nền và độ mờ kính (nạp lười qua `engine/studio.js`).
 
 ---
@@ -153,15 +154,15 @@ Kết quả đạt yêu cầu của `verify` sẽ báo `PASS` kèm `themeActive:
 ├── engine/
 │   ├── core.js                # Nhân giao diện runtime (0 :has(), 0 live blur, pre-baked glass, DOM observer)
 │   ├── studio.js              # Modal Theme Studio (nạp lười qua /engine/studio.js)
-│   ├── boot.js                # Boot HUD Starfield + 4 voice (nạp lười qua /engine/boot.js)
+│   ├── boot.js                # Boot HUD Starfield JOIN FEAR (nạp lười qua /engine/boot.js)
 │   └── reveal.js              # Sketch Bloom Reveal v2 (nạp lười qua /engine/reveal.js)
 ├── scripts/
 │   ├── install-win.ps1        # Wrapper PowerShell gọi target/release/agy-theme.exe install
 │   └── install-unix.sh        # Wrapper Bash cho macOS / Linux
 ├── themes/
 │   ├── themes.json            # Khai báo 4 preset giao diện mặc định
-│   ├── assets/                # Video, poster, phông chữ Mali WOFF2 và âm thanh mặc định
-│   └── user_media/            # Tệp người dùng tải lên
+│   ├── assets/                # Poster WebP, icon, starfield và phông chữ Mali WOFF2
+│   └── user_media/            # Video nền động, ảnh và âm thanh người dùng tải lên hoặc thả trực tiếp
 ├── docs/
 │   └── demo.webp              # Ảnh động minh họa giao diện cho README
 ├── references/

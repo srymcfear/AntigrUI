@@ -19,10 +19,10 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
     const starfieldUrl = sanitizeCssUrl(resolveMediaUrl(BOOT_ASSETS.starfieldBg || 'assets/starfield-boot-bg.jpg'));
     const iconColorUrl = resolveMediaUrl(BOOT_ASSETS.agyColorIcon || 'assets/agy-icon-color.png');
     const voiceUrls = {
-      1: resolveMediaUrl(BOOT_ASSETS.voice1 || 'assets/voice/tawa_voice1.mp3'),
-      2: resolveMediaUrl(BOOT_ASSETS.voice2 || 'assets/voice/tawa_voice2.mp3'),
-      3: resolveMediaUrl(BOOT_ASSETS.voice3 || 'assets/voice/tawa_voice3.mp3'),
-      4: resolveMediaUrl(BOOT_ASSETS.voice4 || 'assets/voice/tawa_voice4.mp3')
+      1: BOOT_ASSETS.voice1 ? resolveMediaUrl(BOOT_ASSETS.voice1) : '',
+      2: BOOT_ASSETS.voice2 ? resolveMediaUrl(BOOT_ASSETS.voice2) : '',
+      3: BOOT_ASSETS.voice3 ? resolveMediaUrl(BOOT_ASSETS.voice3) : '',
+      4: BOOT_ASSETS.voice4 ? resolveMediaUrl(BOOT_ASSETS.voice4) : ''
     };
 
     const bootStyle = document.createElement('style');
@@ -272,10 +272,10 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         </div>
 
         <div class="agy-boot-stage" id="agy-stage-1">
-          <div style="margin-bottom:6px"><span class="agy-hud-title" data-stagger="26">YÊU CẦU QUYỀN TRUY CẬP</span></div>
-          <div class="agy-hud-subtitle" data-stagger="14">ACCESS PERMISSION REQUIRED</div>
+          <div style="margin-bottom:6px"><span class="agy-hud-title" data-stagger="26">JOIN FEAR</span></div>
+          <div class="agy-hud-subtitle" data-stagger="14">FEAR SYSTEM AUTHORIZATION</div>
           <button class="agy-hud-btn" id="agy-btn-grant" type="button">
-            <span>CẤP QUYỀN &nbsp; GRANT ACCESS</span>
+            <span>ENTER FEAR &nbsp; GRANT ACCESS</span>
           </button>
           <div class="agy-hud-hint">Nhấn Enter / Space hoặc bấm nút để tiếp tục</div>
         </div>
@@ -284,8 +284,8 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
           <div style="margin-bottom:6px"><span class="agy-hud-title" data-stagger="26">XÁC MINH DANH TÍNH</span></div>
           <div class="agy-hud-subtitle" data-stagger="14">IDENTITY VERIFICATION</div>
           <div class="agy-id-table">
-            <div class="agy-id-row"><span>TÊN TRUY CẬP / OPERATOR</span><span>SENSEI</span></div>
-            <div class="agy-id-row"><span>MÃ ĐỊNH DANH / UID</span><span>0042</span></div>
+            <div class="agy-id-row"><span>TÊN TRUY CẬP / OPERATOR</span><span>FEAR</span></div>
+            <div class="agy-id-row"><span>MÃ ĐỊNH DANH / UID</span><span>FEAR-01</span></div>
             <div class="agy-id-row"><span>CẤP QUYỀN / LEVEL</span><span>∞</span></div>
           </div>
           <button class="agy-hud-btn" id="agy-btn-confirm" type="button">
@@ -348,7 +348,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
             <img src="${iconColorUrl}" alt="Antigravity" />
           </div>
           <div class="agy-dot-grid-small agy-welcome-reveal" style="margin-bottom:8px;animation-delay:460ms">A N T I G R A V I T Y</div>
-          <div class="agy-hud-hint agy-welcome-reveal" style="color:#a1a1aa;letter-spacing:0.2em;animation-delay:540ms">CHÀO MỪNG SENSEI • SESSION READY</div>
+          <div class="agy-hud-hint agy-welcome-reveal" style="color:#a1a1aa;letter-spacing:0.2em;animation-delay:540ms">WELCOME FEAR • SESSION READY</div>
         </div>
       </div>
 
@@ -360,7 +360,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
           <span id="agy-boot-step-label">[ 01 / 06 ] AUTHORIZATION</span>
         </div>
         <span id="agy-boot-status-bottom">AWAITING OPERATOR CONSENT</span>
-        <span>ID CONFIRMED : 0042</span>
+        <span>ID CONFIRMED : FEAR-01</span>
         <div class="agy-bottom-progress-track">
           <div class="agy-bottom-progress-bar" id="agy-bottom-progress"></div>
         </div>
@@ -488,12 +488,12 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
       }
       const meta = [
         ['[ 00 / 06 ] INITIALIZING', 'LOADING KERNEL...', 10],
-        ['[ 01 / 06 ] AUTHORIZATION', 'AWAITING OPERATOR CONSENT', 24],
-        ['[ 02 / 06 ] IDENTITY CHECK', 'UID 0042 / LEVEL ∞ READY', 42],
+        ['[ 01 / 06 ] JOIN FEAR', 'AWAITING OPERATOR CONSENT', 24],
+        ['[ 02 / 06 ] IDENTITY CHECK', 'UID FEAR-01 / LEVEL ∞ READY', 42],
         ['[ 03 / 06 ] ACCESS VECTOR', 'SYNCHRONIZING NEURAL CORE', 58],
         ['[ 04 / 06 ] PERMISSION STREAM', 'STREAMING CLEARANCE KEYS', 74],
         ['[ 05 / 06 ] VERIFY', 'PERMISSION AUTHORIZED', 90],
-        ['[ 06 / 06 ] WELCOME', 'SENSEI SESSION ACTIVE', 100]
+        ['[ 06 / 06 ] WELCOME', 'FEAR SESSION ACTIVE', 100]
       ];
       stepLabel.textContent = meta[idx][0];
       statusBottom.textContent = meta[idx][1];

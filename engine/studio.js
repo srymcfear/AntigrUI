@@ -176,7 +176,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
               <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
                 <input id="agy-boot-toggle" type="checkbox" ${st.bootIntro ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Boot Intro + Tawa Voice
+                Boot Intro (JOIN FEAR)
               </label>
               <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
                 <input id="agy-sketch-toggle" type="checkbox" ${st.sketchReveal ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
@@ -903,7 +903,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       if (!taskVoiceListEl) return;
       const voices = getMediaLibrary('audio');
       if (voices.length === 0) {
-        taskVoiceListEl.innerHTML = `<div style="font-size: 11.5px; color: #71717a; padding: 6px 2px;">Chưa có file voice nào. Bấm "Thêm Voice" để nạp 1 hoặc nhiều file .mp3/.wav/.ogg/.m4a.</div>`;
+        taskVoiceListEl.innerHTML = `<div style="font-size: 11.5px; color: #71717a; padding: 6px 2px;">Chưa có file âm thanh nào. Bấm "Thêm Voice" hoặc thả file .mp3/.wav/.ogg/.m4a vào thư mục <code style="color:#d4d4d8;">themes/user_media/</code>.</div>`;
         return;
       }
       taskVoiceListEl.innerHTML = voices.map((v, idx) => `
@@ -1128,13 +1128,19 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         `;
       }).join('');
 
+      const emptyVideoHint = isVideoTab && totalCount === 0
+        ? `<div style="border: 1px dashed rgba(255, 255, 255, 0.18); background: rgba(14, 12, 12, 0.65); border-radius: 12px; padding: 18px 20px; font-size: 12.5px; color: #a1a1aa; line-height: 1.55;">
+            Chưa có video nền động nào. Bấm <strong style="color:#f4f4f5;">Chọn Ảnh / Video</strong> ở trên hoặc thả trực tiếp file <code style="color:#e4e4e7;">.mp4 / .webm / .mov</code> vào thư mục <code style="color:#e4e4e7;">themes/user_media/</code> — video sẽ tự động lưu và phát làm hình nền mặc định mỗi lần mở Antigravity.
+          </div>`
+        : `<div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;">
+            ${builtInHtml}
+            ${savedHtml}
+          </div>`;
+
       host.innerHTML = `
         <div style="font-size: 15px; font-weight: 600; color: #ffffff; margin-bottom: 4px;">Theme Presets — ${isVideoTab ? 'Video động' : 'Ảnh tĩnh'} (${totalCount})</div>
-        <div style="font-size: 12.5px; color: #a1a1aa; margin-bottom: 14px;">${isVideoTab ? 'Live wallpaper mặc định & toàn bộ video nền bạn đã từng chọn.' : 'Preset tĩnh mặc định & toàn bộ ảnh nền bạn đã từng chọn.'}</div>
-        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;">
-          ${builtInHtml}
-          ${savedHtml}
-        </div>
+        <div style="font-size: 12.5px; color: #a1a1aa; margin-bottom: 14px;">${isVideoTab ? 'Chọn/tải video ở trên hoặc thả file .mp4/.webm/.mov vào themes/user_media/ để tự động đặt làm hình nền động mặc định.' : 'Preset tĩnh mặc định & toàn bộ ảnh nền bạn đã từng chọn.'}</div>
+        ${emptyVideoHint}
       `;
 
       host.querySelectorAll('.agy-preset-card').forEach((card) => {

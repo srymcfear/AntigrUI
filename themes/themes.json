@@ -1,6 +1,6 @@
 {
   "Gemini-chan Live": {
-    "concept": "Gemini-chan Snowy Violet • Starfield Boot & Tawa Voice",
+    "concept": "Gemini-chan Snowy Violet • Starfield Boot & FEAR HUD",
     "primary": "#c084fc",
     "secondary": "#f472b6",
     "glow": "rgba(192, 132, 252, 0.28)",
@@ -41,7 +41,7 @@
     "stickerRight": 0
   },
   "Furina Live": {
-    "concept": "Furina Ocean Glass • Starfield Boot & Arisu-Tawa Voice",
+    "concept": "Furina Ocean Glass • Starfield Boot & FEAR HUD",
     "primary": "#38bdf8",
     "secondary": "#e2e8f0",
     "glow": "rgba(56, 189, 248, 0.24)",

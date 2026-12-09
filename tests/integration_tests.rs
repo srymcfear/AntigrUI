@@ -155,7 +155,6 @@ fn cli_build_lazy_http_payload_and_syntax_check() {
         "assets/wlop_cosmic_2k.webp",
         "assets/wallpapergeminichan-poster.webp",
         "assets/furina-poster.webp",
-        "assets/voice/tawa_voice1.mp3",
     ] {
         assert!(
             compiled.contains(rel_asset),
@@ -164,6 +163,7 @@ fn cli_build_lazy_http_payload_and_syntax_check() {
     }
     assert!(!compiled.contains("wallpapergeminichan.mp4"));
     assert!(!compiled.contains("furina-bg.mp4"));
+    assert!(!compiled.contains("tawa_voice1.mp3"));
 
     assert!(
         !compiled.contains(":has("),
