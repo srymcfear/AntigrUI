@@ -2495,12 +2495,13 @@
       for (let i = 0; i < leaves.length; i++) {
         const el = leaves[i];
         if (el.children.length > 0) continue;
+        if (el.closest('#agy-sidebar-usage-widget, #agy-custom-theme-modal-backdrop')) continue;
         if ((el.textContent || '').trim() !== 'Usage') continue;
         let cur = el.parentElement;
         let styledCard = null;
         let fallbackCard = null;
         while (cur && cur !== sb && cur !== shell && cur !== document.body) {
-          if (cur.querySelector('#agy-custom-theme-sidebar-btn, [data-testid="sidebar-navigation-items"]')) {
+          if (cur.id === 'agy-sidebar-usage-widget' || cur.querySelector('#agy-custom-theme-sidebar-btn, [data-testid="sidebar-navigation-items"], #agy-sidebar-usage-widget')) {
             break;
           }
           const fullTxt = cur.textContent || '';
@@ -2527,13 +2528,98 @@
     }
   }
 
+  function compactResetDuration(rawDur) {
+    if (!rawDur) return '';
+    return 'Resets in ' + String(rawDur)
+      .replace(/\s*,\s*/g, ' ')
+      .replace(/\b(\d+)\s*days?\b/gi, '$1d')
+      .replace(/\b(\d+)\s*hours?\b/gi, '$1h')
+      .replace(/\b(\d+)\s*minutes?\b/gi, '$1m')
+      .replace(/\b(\d+)\s*mins?\b/gi, '$1m')
+      .replace(/\.+$/, '')
+      .trim();
+  }
+
+  function normalizeLimitLabel(rawLabel) {
+    const s = String(rawLabel || '').trim();
+    if (/weekly/i.test(s)) return 'Weekly limit';
+    if (/(?:5-?hour|five\s+hour|\b5h\b)/i.test(s)) return '5h limit';
+    if (/daily|24-?hour|\b24h\b/i.test(s)) return 'Daily limit';
+    if (/monthly/i.test(s)) return 'Monthly limit';
+    return s || 'Limit';
+  }
+
+  function normalizeUsageGroups(rawGroups) {
+    if (!Array.isArray(rawGroups)) return [];
+    const VERBOSE_RX = /used\s+some\s+of\s+your\s+(weekly|5-?hour|five\s+hour|5h|daily|monthly)\s+limit(?:.*refresh\s+in\s+([^.]+))?/i;
+    const LIMIT_TITLE_RX = /^(weekly|five\s+hour|5-?hour|5h|daily|monthly)\s+limit(\s+remaining)?$/i;
+    const out = [];
+    let cur = null;
+
+    const pushItem = (groupTitle, item) => {
+      if (!cur || (groupTitle && cur.title !== groupTitle)) {
+        cur = { title: groupTitle || 'Gemini Models', items: [] };
+        out.push(cur);
+      }
+      const pct = Math.max(0, Math.min(100, Number(item.pct) || 0));
+      const pctText = /left|remaining/i.test(String(item.pctText || '')) ? String(item.pctText).trim() : `${pct}% left`;
+      cur.items.push({
+        label: normalizeLimitLabel(item.label),
+        pct,
+        pctText,
+        reset: String(item.reset || '').trim()
+      });
+    };
+
+    for (let i = 0; i < rawGroups.length; i++) {
+      const g = rawGroups[i];
+      if (!g || !Array.isArray(g.items) || g.items.length === 0) continue;
+      const title = String(g.title || '').trim();
+      const vm = title.match(VERBOSE_RX);
+      if (vm) {
+        const lbl = normalizeLimitLabel(vm[1]);
+        const rst = vm[2] ? compactResetDuration(vm[2]) : '';
+        g.items.forEach((it) => {
+          pushItem(cur ? cur.title : 'Gemini Models', {
+            label: lbl,
+            pct: it.pct,
+            pctText: it.pctText,
+            reset: it.reset || rst
+          });
+        });
+        continue;
+      }
+      if (LIMIT_TITLE_RX.test(title)) {
+        const lbl = normalizeLimitLabel(title);
+        g.items.forEach((it) => {
+          pushItem(cur ? cur.title : 'Gemini Models', {
+            label: lbl,
+            pct: it.pct,
+            pctText: it.pctText,
+            reset: it.reset
+          });
+        });
+        continue;
+      }
+      cur = { title: title || 'Quota', items: [] };
+      out.push(cur);
+      g.items.forEach((it) => {
+        pushItem(cur.title, it);
+      });
+    }
+    return out.filter((g) => g.items.length > 0).slice(0, 6);
+  }
+
   function readUsageSnapshot() {
     try {
       const raw = localStorage.getItem(STORAGE_USAGE_SNAPSHOT);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.groups) && parsed.groups.length > 0) {
-        return parsed;
+        const groups = normalizeUsageGroups(parsed.groups);
+        if (groups.length > 0) {
+          return { updatedAt: parsed.updatedAt || 0, groups };
+        }
       }
     } catch (e) {}
     return null;
@@ -2544,13 +2630,14 @@
     const lines = String(rawText)
       .split(/\r?\n/)
       .map((s) => s.trim())
-      .filter((s) => s.length > 0 && s.length <= 120);
+      .filter((s) => s.length > 0 && s.length <= 160);
     if (!lines.length) return [];
 
     const PCT_RX = /(\d{1,3})\s*%\s*(left|remaining|used)?/i;
-    const LIMIT_RX = /^(weekly|daily|monthly|hourly|5h|24h|session|quota|credit|request)[\w\s-]{0,24}$/i;
-    const RESET_RX = /^resets?\s+in\b/i;
-    const SKIP_HEADING_RX = /^(usage|close|refresh|upgrade|manage|settings|plan|billing|learn more)$/i;
+    const LIMIT_RX = /^(?:weekly|daily|monthly|hourly|five\s+hour|5-?hour|5h|24h|session|quota|credit|request)[\w\s-]{0,32}$/i;
+    const VERBOSE_RX = /used\s+some\s+of\s+your\s+(weekly|5-?hour|five\s+hour|5h|daily|monthly)\s+limit(?:.*refresh\s+in\s+([^.]+))?/i;
+    const RESET_RX = /^(?:resets?\s+in|will\s+fully\s+refresh\s+in)\b/i;
+    const SKIP_HEADING_RX = /^(usage|close|refresh|upgrade|manage|settings|plan|billing|learn more|model\s+quota|quota)$/i;
 
     const groups = [];
     let curGroup = null;
@@ -2558,7 +2645,7 @@
 
     const ensureGroup = (title) => {
       if (!curGroup || (title && curGroup.title !== title)) {
-        curGroup = { title: title || 'Quota', items: [] };
+        curGroup = { title: title || 'Gemini Models', items: [] };
         groups.push(curGroup);
       }
       return curGroup;
@@ -2566,7 +2653,7 @@
 
     const flushPending = () => {
       if (pendingRow && pendingRow.pct !== null) {
-        ensureGroup(curGroup ? curGroup.title : 'Quota').items.push(pendingRow);
+        ensureGroup(curGroup ? curGroup.title : 'Gemini Models').items.push(pendingRow);
       }
       pendingRow = null;
     };
@@ -2575,11 +2662,25 @@
       const line = lines[i];
       if (SKIP_HEADING_RX.test(line)) continue;
 
+      const verboseMatch = line.match(VERBOSE_RX);
+      if (verboseMatch) {
+        flushPending();
+        pendingRow = {
+          label: normalizeLimitLabel(verboseMatch[1]),
+          pct: null,
+          pctText: '',
+          reset: verboseMatch[2] ? compactResetDuration(verboseMatch[2]) : ''
+        };
+        continue;
+      }
+
       if (RESET_RX.test(line)) {
+        const cleanReset = line.replace(/^will\s+fully\s+refresh\s+in\s+/i, '');
+        const formatted = /^resets?\s+in\b/i.test(line) ? line : compactResetDuration(cleanReset);
         if (pendingRow) {
-          pendingRow.reset = line;
+          pendingRow.reset = formatted;
         } else if (curGroup && curGroup.items.length > 0 && !curGroup.items[curGroup.items.length - 1].reset) {
-          curGroup.items[curGroup.items.length - 1].reset = line;
+          curGroup.items[curGroup.items.length - 1].reset = formatted;
         }
         continue;
       }
@@ -2589,12 +2690,12 @@
         const rawNum = Math.max(0, Math.min(100, parseInt(pctMatch[1], 10)));
         const isUsed = String(pctMatch[2] || '').toLowerCase() === 'used';
         const leftPct = isUsed ? (100 - rawNum) : rawNum;
-        const pctLabel = pctMatch[0].trim();
+        const pctLabel = `${leftPct}% left`;
         const beforePct = line.slice(0, pctMatch.index).trim();
         if (beforePct && beforePct.length >= 2) {
           flushPending();
-          ensureGroup(curGroup ? curGroup.title : 'Quota').items.push({
-            label: beforePct,
+          ensureGroup(curGroup ? curGroup.title : 'Gemini Models').items.push({
+            label: normalizeLimitLabel(beforePct),
             pct: leftPct,
             pctText: pctLabel,
             reset: ''
@@ -2604,7 +2705,7 @@
           pendingRow.pctText = pctLabel;
           flushPending();
         } else {
-          ensureGroup(curGroup ? curGroup.title : 'Quota').items.push({
+          ensureGroup(curGroup ? curGroup.title : 'Gemini Models').items.push({
             label: 'Limit',
             pct: leftPct,
             pctText: pctLabel,
@@ -2616,13 +2717,13 @@
 
       if (LIMIT_RX.test(line)) {
         flushPending();
-        pendingRow = { label: line, pct: null, pctText: '', reset: '' };
+        pendingRow = { label: normalizeLimitLabel(line), pct: null, pctText: '', reset: '' };
         continue;
       }
 
       const next1 = lines[i + 1] || '';
       const next2 = lines[i + 2] || '';
-      if (LIMIT_RX.test(next1) || PCT_RX.test(next1) || LIMIT_RX.test(next2)) {
+      if (LIMIT_RX.test(next1) || VERBOSE_RX.test(next1) || PCT_RX.test(next1) || LIMIT_RX.test(next2) || VERBOSE_RX.test(next2)) {
         flushPending();
         curGroup = { title: line, items: [] };
         groups.push(curGroup);
@@ -2630,7 +2731,7 @@
     }
     flushPending();
 
-    return groups.filter((g) => g.items.length > 0).slice(0, 6);
+    return normalizeUsageGroups(groups);
   }
 
   function formatUsageAge(ts) {
@@ -2777,7 +2878,7 @@
 
   function injectSidebarUsageWidget() {
     const shell = findActiveShell();
-    const nativeInSidebar = shell && shell.querySelector('.bg-sidebar [data-agy-usage-card="1"], aside [data-agy-usage-card="1"]');
+    const nativeInSidebar = shell && shell.querySelector('.bg-sidebar [data-agy-usage-card="1"]:not(#agy-sidebar-usage-widget), aside [data-agy-usage-card="1"]:not(#agy-sidebar-usage-widget)');
     const existing = document.getElementById('agy-sidebar-usage-widget');
     if (nativeInSidebar) {
       if (existing) existing.remove();
