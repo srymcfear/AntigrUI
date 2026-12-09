@@ -274,12 +274,6 @@ pub fn resolve_asset_value(value: &Value, themes_dir: &Path) -> Result<Value> {
         .unwrap_or_default();
 
     if !asset_path.is_file() {
-        // Large sample videos are distributed via GitHub Releases (scripts/download-assets.*);
-        // keep their relative Lazy HTTP path so builds work cleanly on fresh clones and UI falls
-        // back to the bundled WebP poster until downloaded.
-        if matches!(ext.as_str(), "mp4" | "webm" | "mov" | "m4v") && !raw_path.is_absolute() {
-            return Ok(Value::String(normalize_rel_asset(trimmed)));
-        }
         return Err(format!(
             "Theme asset not found: {} (resolved: {})",
             trimmed,
@@ -528,7 +522,10 @@ mod tests {
         assert!(!compiled.contains("data:font/woff2;base64,"));
         assert!(compiled.contains("assets/fonts/mali-500-vi.woff2"));
         assert!(compiled.contains("assets/wlop_cosmic_2k.webp"));
-        assert!(compiled.contains("assets/wallpapergeminichan.mp4"));
+        assert!(compiled.contains("assets/wallpapergeminichan-poster.webp"));
+        assert!(compiled.contains("assets/furina-poster.webp"));
+        assert!(!compiled.contains("wallpapergeminichan.mp4"));
+        assert!(!compiled.contains("furina-bg.mp4"));
         assert!(compiled.contains("assets/voice/tawa_voice1.mp3"));
 
         let summaries = list_themes(&paths.themes_json).unwrap();

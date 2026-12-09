@@ -9,10 +9,6 @@ theme_config.json
 silent-start.vbs
 TAWA_MOD_NOTES.md
 
-# Large sample live videos distributed via GitHub Releases (scripts/download-assets.*)
-themes/assets/wallpapergeminichan.mp4
-themes/assets/furina-bg.mp4
-
 # Private user media uploads (keep only the sample task-completion voice)
 themes/user_media/*
 !themes/user_media/1795011944060_Tawa_voice_task_1.mp3

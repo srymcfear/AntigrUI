@@ -30,7 +30,7 @@ Hệ thống vận hành theo mô hình hai lớp tách biệt nhằm giữ ổn
 ## Tính năng chính
 
 - **Chế độ nền Ảnh tĩnh và Video động tách biệt:** Quản lý riêng danh sách ảnh tĩnh và video đã tải lên; tự động lưu lịch sử mỗi khi chọn tệp mới, hỗ trợ xem trước và xóa trực tiếp từng mục khỏi ổ cứng.
-- **Preset mặc định đi kèm:** Bao gồm `Gemini-chan Live` (`wallpapergeminichan.mp4`), `Furina Live` (`furina-bg.mp4`), `WLOP Cosmic` và `Midnight Obsidian`. Hai video mẫu dung lượng lớn được tách khỏi lịch sử Git sang **GitHub Releases** (nếu chưa tải video, giao diện tự hiển thị ảnh poster WebP đi kèm).
+- **Preset mặc định đi kèm:** Bao gồm `Gemini-chan Live`, `Furina Live`, `WLOP Cosmic` và `Midnight Obsidian` (dùng ảnh nền WebP siêu nhẹ hoặc Pure CSS; bạn có thể tự tải thêm bất kỳ video `.mp4`/`.webm`/`.mov` hoặc ảnh tĩnh nào qua nút **Chọn Ảnh / Video** trong Theme Studio).
 - **Hiệu ứng vẽ nét và loang màu (Sketch Reveal):** Trích xuất đường nét trực tiếp từ khung hình video hoặc ảnh nền hiện tại qua thuật toán biên cạnh đa kênh màu kết hợp làm mượt đường cong (nạp lười qua `engine/reveal.js`).
 - **Màn hình khởi động (Boot HUD):** Giao diện khởi động Starfield kèm 4 đoạn voice Arisu-Tawa, có thể bật/tắt hoặc phát lại từ bảng cài đặt (nạp lười qua `engine/boot.js`).
 - **Câu chào tùy chỉnh (Custom Greeting):** Cho phép tự soạn danh sách câu chào ngẫu nhiên hiển thị trên màn hình hội thoại trống bằng bộ phông chữ viết tay Mali nạp lười ngoại tuyến.
@@ -49,22 +49,6 @@ Hệ thống vận hành theo mô hình hai lớp tách biệt nhằm giữ ổn
 ---
 
 ## Hướng dẫn cài đặt và sử dụng
-
-### Tải video nền mẫu từ GitHub Releases (tùy chọn cho 2 preset Live MP4)
-
-Hai tệp video lớn (`wallpapergeminichan.mp4` 16 MB và `furina-bg.mp4` 4.8 MB) được tách khỏi Git để repo nhẹ và clone nhanh. Tải về `themes/assets/` (tự kiểm tra SHA-256) bằng:
-
-```powershell
-# Windows (PowerShell)
-powershell -ExecutionPolicy Bypass -File ".\scripts\download-assets.ps1"
-```
-
-```bash
-# macOS / Linux
-bash scripts/download-assets.sh
-```
-
-*(Có thể đặt biến môi trường `AGY_ASSETS_RELEASE_URL` nếu tự host bản phát hành ở URL khác. Nếu chưa tải, preset vẫn hoạt động bình thường với ảnh nền poster WebP.)*
 
 ### Cách nhanh nhất trên Windows: Launcher tương tác
 

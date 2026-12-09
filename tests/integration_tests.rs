@@ -153,8 +153,8 @@ fn cli_build_lazy_http_payload_and_syntax_check() {
 
     for rel_asset in [
         "assets/wlop_cosmic_2k.webp",
-        "assets/wallpapergeminichan.mp4",
-        "assets/furina-bg.mp4",
+        "assets/wallpapergeminichan-poster.webp",
+        "assets/furina-poster.webp",
         "assets/voice/tawa_voice1.mp3",
     ] {
         assert!(
@@ -162,6 +162,8 @@ fn cli_build_lazy_http_payload_and_syntax_check() {
             "Missing Lazy HTTP asset path '{rel_asset}'"
         );
     }
+    assert!(!compiled.contains("wallpapergeminichan.mp4"));
+    assert!(!compiled.contains("furina-bg.mp4"));
 
     assert!(
         !compiled.contains(":has("),
