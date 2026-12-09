@@ -867,6 +867,18 @@
             }
             videoEl.style.opacity = '0';
             if (scrimEl) scrimEl.style.opacity = '0';
+            if (imgEl && wpImageUrl) {
+              if (!/^(?:data|blob|file):/i.test(wpImageUrl)) {
+                imgEl.crossOrigin = 'anonymous';
+              } else {
+                imgEl.removeAttribute('crossorigin');
+              }
+              imgEl.style.display = 'block';
+              if (imgEl.getAttribute('data-src') !== wpImageUrl) {
+                imgEl.setAttribute('data-src', wpImageUrl);
+                imgEl.src = wpImageUrl;
+              }
+            }
           };
           videoEl.src = wpVideoUrl;
           videoEl.load();
@@ -2258,6 +2270,7 @@
     const st = stOverride || getState();
     const hasCustom = Array.isArray(st.customGreetings) && st.customGreetings.some(Boolean);
     if (!st.tawaGreeting || (!hasCustom)) {
+      window.__AGY_GREETING_EL__ = null;
       if (window.__AGY_GREETING_ACTIVE__) {
         window.__AGY_GREETING_ACTIVE__ = false;
         document.querySelectorAll('[data-agy-greeting]').forEach((el) => {
@@ -2273,8 +2286,26 @@
     const hasChat = Boolean(root.querySelector('[data-testid="agent-response"], .agy-user-bubble-frame'));
     if (hasChat) {
       window.__AGY_GREETING_NEED_FRESH__ = true;
+      window.__AGY_GREETING_EL__ = null;
       return;
     }
+
+    // Fast path: reuse already-decorated greeting node without rescanning the DOM subtree
+    const cachedEl = window.__AGY_GREETING_EL__;
+    if (cachedEl && cachedEl.isConnected && root.contains(cachedEl)) {
+      const cachedTxt = (cachedEl.textContent || '').trim();
+      if (cachedTxt && cachedTxt.length <= 85 && GREETING_RX.test(cachedTxt)) {
+        if (!cachedEl.hasAttribute('data-agy-greeting') || window.__AGY_GREETING_NEED_FRESH__ || cachedEl.dataset.agyGreetingOrig !== cachedTxt) {
+          cachedEl.dataset.agyGreetingOrig = cachedTxt;
+          cachedEl.setAttribute('data-agy-greeting', pickTawaGreeting());
+          window.__AGY_GREETING_NEED_FRESH__ = false;
+        }
+        window.__AGY_GREETING_ACTIVE__ = true;
+        return;
+      }
+      window.__AGY_GREETING_EL__ = null;
+    }
+
     const candidates = root.querySelectorAll('h1, h2, h3, p, div, span');
     for (let i = 0; i < candidates.length; i++) {
       const el = candidates[i];
@@ -2290,6 +2321,7 @@
         el.setAttribute('data-agy-greeting', pickTawaGreeting());
         window.__AGY_GREETING_NEED_FRESH__ = false;
       }
+      window.__AGY_GREETING_EL__ = el;
       window.__AGY_GREETING_ACTIVE__ = true;
       break;
     }
@@ -2545,6 +2577,7 @@
   window.__AGY_LAST_TOPBAR_EL__ = null;
   window.__AGY_LAST_SIDE_OPEN__ = null;
   window.__AGY_METRICS_SHELL__ = null;
+  window.__AGY_GREETING_EL__ = null;
   if (window.__AGY_MODAL_OBSERVER__) {
     window.__AGY_MODAL_OBSERVER__.disconnect();
   }

@@ -170,7 +170,7 @@ fn spawn_session(
     let target_id = target.id.clone();
 
     {
-        let mut map = sessions.lock().unwrap();
+        let mut map = sessions.lock().unwrap_or_else(|e| e.into_inner());
         if map.contains_key(&target_id) {
             return;
         }
@@ -196,12 +196,12 @@ fn spawn_session(
             &missing_logged,
             echo_stdout,
         );
-        sessions.lock().unwrap().remove(&target_id);
+        sessions.lock().unwrap_or_else(|e| e.into_inner()).remove(&target_id);
         trim_working_set();
     });
 
     if res.is_err() {
-        sessions_cleanup.lock().unwrap().remove(&id_cleanup);
+        sessions_cleanup.lock().unwrap_or_else(|e| e.into_inner()).remove(&id_cleanup);
     }
 }
 
@@ -396,7 +396,7 @@ fn run_session_loop(
                                     if let Ok(cfg_json) =
                                         serde_json::to_string(&Value::Object(merged))
                                     {
-                                        let map = sessions.lock().unwrap();
+                                        let map = sessions.lock().unwrap_or_else(|e| e.into_inner());
                                         for (other_id, other_tx) in map.iter() {
                                             if other_id != &target.id {
                                                 let _ = other_tx
@@ -476,7 +476,7 @@ fn run_session_loop(
 }
 
 fn close_all_sessions(sessions: &SessionMap) {
-    let mut map = sessions.lock().unwrap();
+    let mut map = sessions.lock().unwrap_or_else(|e| e.into_inner());
     for (_id, tx) in map.drain() {
         let _ = tx.send(SessionCmd::Close);
     }
@@ -578,7 +578,7 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
                     "Detected dist/theme_payload.js update; hot-reloading attached pages.",
                     opts.echo_stdout,
                 );
-                let map = sessions.lock().unwrap();
+                let map = sessions.lock().unwrap_or_else(|e| e.into_inner());
                 for tx in map.values() {
                     let _ = tx.send(SessionCmd::Reinject);
                 }
@@ -598,7 +598,7 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
                     let live_ids: HashSet<String> = pages.iter().map(|p| p.id.clone()).collect();
 
                     {
-                        let mut map = sessions.lock().unwrap();
+                        let mut map = sessions.lock().unwrap_or_else(|e| e.into_inner());
                         let stale_ids: Vec<String> = map
                             .keys()
                             .filter(|id| !live_ids.contains(*id))

@@ -1,6 +1,6 @@
 # PROGRESS — Antigravity Custom Theme Engine (Tawa Rust Edition)
 
-## Phase Hiện Tại: **P6 — Security, Reliability, Cross-Platform & Code Quality Hardening (HOÀN TẤT 100%)**
+## Phase Hiện Tại: **P7 — Git History Video Split, ETag/304, O(1) Greeting Cache & Lock Hardening (HOÀN TẤT 100%)**
 
 | Phase | Trạng Thái | Commit Hash | Bằng Chứng Nghiệm Thu |
 | :--- | :--- | :--- | :--- |
@@ -10,7 +10,8 @@
 | P3 Rust Media Server, `daemon`, `installer`, CLI & Launcher | 🟢 Hoàn tất | `071beb6` | Viết `src/media.rs` (streaming `Range 206`, `/assets/*`, `/user_media/*`, `/user_media_list`, `/upload` 64 KiB MD5 dedup, `/delete_media`), `src/daemon.rs`, `src/bin/daemon.rs`, `src/installer.rs`, `src/main.rs`, `agy-theme.bat`, `scripts/install-win.ps1`, `scripts/install-unix.sh`. `cargo test` **0 warning, 14 passed; 0 failed** (`0.11s`); `cargo build` (`0.90s`) PASS; CLI `agy-theme --help`, `themes`, `status` PASS (`CDP port 53262 active`, Node `PID 16072` giữ nguyên). |
 | P4 Release Build, Cutover, Live CDP Verify & Cleanup (Cổng G3) | 🟢 Hoàn tất | `92c089c` | `tests/integration_tests.rs` (6 tests), `cargo test` `20/20` PASS, `cargo build --release` 0 warning, cutover Node `PID 16072` → Rust daemon, Task Scheduler `AntigravityCustomTheme`, xóa legacy Node/Python/VBS. |
 | P5 Zero-Tradeoff Perf, CPU, RAM & ROM Optimization (D9–D11) | 🟢 Hoàn tất | `4b84665` | Tách 3 lazy JS (`studio.js`, `boot.js`, `reveal.js`), Lazy HTTP font Mali, `compact_js`; `getState()` RAM cache, `<style id="antigravity-custom-theme-metrics">`, `canvas.toBlob()` + `__AGY_BLUR_GEN__`, `scheduleTick` `180ms` throttle; blocking `MediaServer::accept()` (`5s Idle CPU = 0.0000s`). |
-| P6 Security, Reliability, Cross-Platform & Lint Hardening (D12–D14) | 🟢 Hoàn tất | P6 commit | Token phiên `X-Agy-Token` + `Origin` allowlist + upload extension whitelist (`415`) + giới hạn 32 request (`503`) ở `MediaServer`; `Mutex` + unique `.tmp` cho `save_config_merge`; `compact_js` bảo toàn template literal/regex; chống inject kép `Page.frameNavigated`; siết filter CDP; hoàn thiện `setsid`/systemd/plist Unix; đồng bộ `README.md`/`AGENTS.md`. `cargo test` **22/22 PASS**, `cargo clippy --all-targets` **0 warning**, `cargo build --release` **0 warning**, `node --check` 4/4 PASS. |
+| P6 Security, Reliability, Cross-Platform & Lint Hardening (D12–D14) | 🟢 Hoàn tất | P6 | Token phiên `X-Agy-Token` + `Origin` allowlist + upload extension whitelist (`415`) + giới hạn 32 request (`503`) ở `MediaServer`; `Mutex` + unique `.tmp` cho `save_config_merge`; `compact_js` bảo toàn template literal/regex; chống inject kép `Page.frameNavigated`; siết filter CDP; hoàn thiện `setsid`/systemd/plist Unix; đồng bộ `README.md`/`AGENTS.md`. |
+| P7 Release Video Split, ETag/304, O(1) Greeting Cache & Poison-Safe Locks (D15) | 🟢 Hoàn tất | P7 | Xóa 2 MP4 lớn (20.8 MB) khỏi Git history, thêm `scripts/download-assets.ps1`/`.sh` (SHA-256), fallback poster WebP ở `engine/core.js`, cache `__AGY_GREETING_EL__` trong `syncEmptyGreeting`, `ETag` + `304 Not Modified` ở `serve_file`, bỏ toàn bộ `.lock().unwrap()` runtime. `cargo test` **22/22 PASS**, `cargo clippy --all-targets -- -D warnings` **0 warning**, `node --check` 4/4 PASS. |
 
 ## Bảng Đối Chứng Thực Tế Trước – Sau (Baseline P0 → P5)
 

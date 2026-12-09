@@ -267,7 +267,19 @@ pub fn resolve_asset_value(value: &Value, themes_dir: &Path) -> Result<Value> {
     } else {
         themes_dir.join(raw_path)
     };
+    let ext = asset_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_lowercase())
+        .unwrap_or_default();
+
     if !asset_path.is_file() {
+        // Large sample videos are distributed via GitHub Releases (scripts/download-assets.*);
+        // keep their relative Lazy HTTP path so builds work cleanly on fresh clones and UI falls
+        // back to the bundled WebP poster until downloaded.
+        if matches!(ext.as_str(), "mp4" | "webm" | "mov" | "m4v") && !raw_path.is_absolute() {
+            return Ok(Value::String(normalize_rel_asset(trimmed)));
+        }
         return Err(format!(
             "Theme asset not found: {} (resolved: {})",
             trimmed,
@@ -275,12 +287,6 @@ pub fn resolve_asset_value(value: &Value, themes_dir: &Path) -> Result<Value> {
         )
         .into());
     }
-
-    let ext = asset_path
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(|e| e.to_ascii_lowercase())
-        .unwrap_or_default();
 
     if ext == "svg" {
         let svg_text = fs::read_to_string(&asset_path)?;

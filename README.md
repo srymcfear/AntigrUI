@@ -16,21 +16,21 @@ Hệ thống vận hành theo mô hình hai lớp tách biệt nhằm giữ ổn
    - Biên dịch với `windows_subsystem = "windows"` nên chạy ngầm không cửa sổ console, không cần `Node.js`, `Python` hay `wscript.exe`.
    - Tự động dò tệp `DevToolsActivePort` của Antigravity, chỉ gắn vào các trang giao diện hợp lệ (`https://127.0.0.1:*`, `workbench`, `launchpad`) và chặn chặt mọi dev server HTTP cục bộ (`http://127.0.0.1:*`, `http://localhost:*`, `http://[::1]*` kể cả khi URL chứa `workbench`/`launchpad`).
    - Bật `Page.setBypassCSP({ enabled: true })`, bỏ `Runtime.enable` để giảm giữ tham chiếu heap V8, dọn `Page.removeScriptToEvaluateOnNewDocument` cũ trước khi nạp lại và tránh inject kép trên `Page.frameNavigated`.
-   - Mở HTTP Media Server cục bộ bằng `std::net::TcpListener` (blocking `accept()`, giới hạn tối đa 32 kết nối đồng thời) trên `127.0.0.1:47821` (hoặc `AGY_MEDIA_PORT`) phục vụ `/assets/*`, `/user_media/*` và `/engine/*.js` theo luồng 64 KiB, hỗ trợ `Range 206` cho video và `Cache-Control: public, max-age=86400`.
+   - Mở HTTP Media Server cục bộ bằng `std::net::TcpListener` (blocking `accept()`, giới hạn tối đa 32 kết nối đồng thời) trên `127.0.0.1:47821` (hoặc `AGY_MEDIA_PORT`) phục vụ `/assets/*`, `/user_media/*` và `/engine/*.js` theo luồng 64 KiB, hỗ trợ `Range 206` cho video, `ETag` / `If-None-Match` (`304 Not Modified`) và `Cache-Control: public, max-age=86400`.
    - **Bảo mật API cục bộ:** Các endpoint `/user_media_list`, `POST /upload` (whitelist đuôi ảnh/video/audio, băm MD5 theo luồng 64 KiB chống trùng) và `POST /delete_media` bắt buộc xác thực token theo phiên (`X-Agy-Token` sinh ngẫu nhiên khi khởi động daemon) và kiểm tra `Origin` chặt (chặn mọi origin web bên ngoài thay vì `CORS: *`).
    - Theo dõi `dist/theme_payload.js` theo cặp `(modified, len)` để hot-reload đúng lúc, lưu thiết lập qua `Runtime.addBinding` (`agySaveThemeConfig`) với khóa `Mutex` + ghi file atomic tên tạm duy nhất vào `theme_config.json` và đồng bộ delta (`skipSave: true`) giữa các cửa sổ.
 
 2. **Bộ máy giao diện runtime (`engine/core.js` + 3 module lazy) & Trình đóng gói Lazy HTTP (`src/builder.rs`):**
    - `agy-theme build` trộn `themes/themes.json` + `engine/core.js` thành `dist/theme_payload.js` siêu gọn (**~105 KB**, nén an toàn bảo toàn template literal & regex), đồng thời xuất 3 module nguội (`dist/studio.js`, `dist/boot.js`, `dist/reveal.js`) để tải lười qua `/engine/*.js?v=<build_ver>`.
    - Chỉ nhúng nội tuyến các SVG nhỏ; toàn bộ ảnh nền, video MP4, starfield, icon, voice và 3 subset phông Mali WOFF2 được giữ làm đường dẫn tương đối để tải theo nhu cầu qua HTTP Media Server.
-   - `engine/core.js` duy trì **0 `:has()`** toàn cục và **0 live `backdrop-filter: blur(...)`** toàn cục, tách `<style id="antigravity-custom-theme-metrics">` riêng, cache state trong RAM (`__AGY_STATE_CACHE__`), dùng `ResizeObserver` thay cho polling trong `tick()`, dùng `blob:` URL kèm LRU revoke, tạm dừng `<video>` khi `document.hidden`, và pre-bake lớp kính mờ trên canvas offscreen (`syncPrebakedGlass`).
+   - `engine/core.js` duy trì **0 `:has()`** toàn cục và **0 live `backdrop-filter: blur(...)`** toàn cục, tách `<style id="antigravity-custom-theme-metrics">` riêng, cache state trong RAM (`__AGY_STATE_CACHE__`), cache phần tử câu chào (`__AGY_GREETING_EL__`), dùng `ResizeObserver` thay cho polling trong `tick()`, dùng `blob:` URL kèm LRU revoke, tạm dừng `<video>` khi `document.hidden`, và pre-bake lớp kính mờ trên canvas offscreen (`syncPrebakedGlass`).
 
 ---
 
 ## Tính năng chính
 
 - **Chế độ nền Ảnh tĩnh và Video động tách biệt:** Quản lý riêng danh sách ảnh tĩnh và video đã tải lên; tự động lưu lịch sử mỗi khi chọn tệp mới, hỗ trợ xem trước và xóa trực tiếp từng mục khỏi ổ cứng.
-- **Preset mặc định đi kèm:** Bao gồm `Gemini-chan Live` (`themes/assets/wallpapergeminichan.mp4`), `Furina Live` (`themes/assets/furina-bg.mp4`), `WLOP Cosmic` và `Midnight Obsidian`.
+- **Preset mặc định đi kèm:** Bao gồm `Gemini-chan Live` (`wallpapergeminichan.mp4`), `Furina Live` (`furina-bg.mp4`), `WLOP Cosmic` và `Midnight Obsidian`. Hai video mẫu dung lượng lớn được tách khỏi lịch sử Git sang **GitHub Releases** (nếu chưa tải video, giao diện tự hiển thị ảnh poster WebP đi kèm).
 - **Hiệu ứng vẽ nét và loang màu (Sketch Reveal):** Trích xuất đường nét trực tiếp từ khung hình video hoặc ảnh nền hiện tại qua thuật toán biên cạnh đa kênh màu kết hợp làm mượt đường cong (nạp lười qua `engine/reveal.js`).
 - **Màn hình khởi động (Boot HUD):** Giao diện khởi động Starfield kèm 4 đoạn voice Arisu-Tawa, có thể bật/tắt hoặc phát lại từ bảng cài đặt (nạp lười qua `engine/boot.js`).
 - **Câu chào tùy chỉnh (Custom Greeting):** Cho phép tự soạn danh sách câu chào ngẫu nhiên hiển thị trên màn hình hội thoại trống bằng bộ phông chữ viết tay Mali nạp lười ngoại tuyến.
@@ -49,6 +49,22 @@ Hệ thống vận hành theo mô hình hai lớp tách biệt nhằm giữ ổn
 ---
 
 ## Hướng dẫn cài đặt và sử dụng
+
+### Tải video nền mẫu từ GitHub Releases (tùy chọn cho 2 preset Live MP4)
+
+Hai tệp video lớn (`wallpapergeminichan.mp4` 16 MB và `furina-bg.mp4` 4.8 MB) được tách khỏi Git để repo nhẹ và clone nhanh. Tải về `themes/assets/` (tự kiểm tra SHA-256) bằng:
+
+```powershell
+# Windows (PowerShell)
+powershell -ExecutionPolicy Bypass -File ".\scripts\download-assets.ps1"
+```
+
+```bash
+# macOS / Linux
+bash scripts/download-assets.sh
+```
+
+*(Có thể đặt biến môi trường `AGY_ASSETS_RELEASE_URL` nếu tự host bản phát hành ở URL khác. Nếu chưa tải, preset vẫn hoạt động bình thường với ảnh nền poster WebP.)*
 
 ### Cách nhanh nhất trên Windows: Launcher tương tác
 

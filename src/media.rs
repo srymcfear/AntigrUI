@@ -298,7 +298,7 @@ fn normalize_user_media_file_name(url_or_name: &str) -> String {
 fn cached_file_md5(path: &Path, size: u64, mtime: u64, cache: &Md5Cache) -> Result<String> {
     let key = path.to_string_lossy().into_owned();
     {
-        let guard = cache.lock().unwrap();
+        let guard = cache.lock().unwrap_or_else(|e| e.into_inner());
         if let Some((sz, mt, hash)) = guard.get(&key) {
             if *sz == size && *mt == mtime {
                 return Ok(hash.clone());
@@ -307,7 +307,7 @@ fn cached_file_md5(path: &Path, size: u64, mtime: u64, cache: &Md5Cache) -> Resu
     }
     let hash = md5_file_streaming(path)?;
     {
-        let mut guard = cache.lock().unwrap();
+        let mut guard = cache.lock().unwrap_or_else(|e| e.into_inner());
         if guard.len() > 500 {
             guard.clear();
         }
@@ -818,7 +818,7 @@ fn handle_upload(
     fs::rename(&tmp_path, &dest_path)?;
     if let Ok(meta) = fs::metadata(&dest_path) {
         let mtime = modified_ms(&meta);
-        let mut guard = md5_cache.lock().unwrap();
+        let mut guard = md5_cache.lock().unwrap_or_else(|e| e.into_inner());
         guard.insert(dest_path.to_string_lossy().into_owned(), (meta.len(), mtime, upload_md5));
     }
     trim_working_set();
@@ -957,17 +957,46 @@ fn handle_delete_media(
     )
 }
 
+fn etag_matches(if_none_match: &str, current_etag: &str) -> bool {
+    let trimmed = if_none_match.trim();
+    if trimmed == "*" {
+        return true;
+    }
+    let cur_clean = current_etag.strip_prefix("W/").unwrap_or(current_etag);
+    trimmed.split(',').any(|part| {
+        let candidate = part.trim();
+        let cand_clean = candidate.strip_prefix("W/").unwrap_or(candidate);
+        cand_clean == cur_clean
+    })
+}
+
 fn serve_file(
     stream: &mut TcpStream,
     file_path: &Path,
     range_hdr: Option<&str>,
+    if_none_match: Option<&str>,
     head_only: bool,
     origin: Option<&str>,
 ) -> Result<()> {
     let mut file = File::open(file_path)?;
-    let size = file.metadata()?.len();
+    let meta = file.metadata()?;
+    let size = meta.len();
+    let mtime_ms = modified_ms(&meta);
+    let etag = format!("\"{size:x}-{mtime_ms:x}\"");
     let mime = mime_for_path(file_path);
     let cors = cors_headers_for(origin);
+
+    if range_hdr.is_none() {
+        if let Some(inm) = if_none_match {
+            if etag_matches(inm, &etag) {
+                let hdr = format!(
+                    "HTTP/1.1 304 Not Modified\r\n{cors}ETag: {etag}\r\nCache-Control: public, max-age=86400\r\nContent-Length: 0\r\n\r\n",
+                );
+                stream.write_all(hdr.as_bytes())?;
+                return Ok(());
+            }
+        }
+    }
 
     if let Some(range_val) = range_hdr {
         if let Some(spec) = range_val.trim().strip_prefix("bytes=") {
@@ -1010,7 +1039,7 @@ fn serve_file(
 
             let len = end - start + 1;
             let hdr = format!(
-                "HTTP/1.1 206 Partial Content\r\n{cors}Content-Range: bytes {start}-{end}/{size}\r\nAccept-Ranges: bytes\r\nCache-Control: public, max-age=86400\r\nContent-Length: {len}\r\nContent-Type: {mime}\r\n\r\n",
+                "HTTP/1.1 206 Partial Content\r\n{cors}ETag: {etag}\r\nContent-Range: bytes {start}-{end}/{size}\r\nAccept-Ranges: bytes\r\nCache-Control: public, max-age=86400\r\nContent-Length: {len}\r\nContent-Type: {mime}\r\n\r\n",
             );
             stream.write_all(hdr.as_bytes())?;
             if !head_only {
@@ -1022,7 +1051,7 @@ fn serve_file(
     }
 
     let hdr = format!(
-        "HTTP/1.1 200 OK\r\n{cors}Accept-Ranges: bytes\r\nCache-Control: public, max-age=86400\r\nContent-Length: {size}\r\nContent-Type: {mime}\r\n\r\n",
+        "HTTP/1.1 200 OK\r\n{cors}ETag: {etag}\r\nAccept-Ranges: bytes\r\nCache-Control: public, max-age=86400\r\nContent-Length: {size}\r\nContent-Type: {mime}\r\n\r\n",
     );
     stream.write_all(hdr.as_bytes())?;
     if !head_only {
@@ -1123,6 +1152,7 @@ fn handle_connection(
     let mut content_length: Option<u64> = None;
     let mut is_chunked = false;
     let mut range_hdr: Option<String> = None;
+    let mut if_none_match_hdr: Option<String> = None;
     let mut origin_hdr: Option<String> = None;
     let mut token_hdr: Option<String> = None;
 
@@ -1138,6 +1168,8 @@ fn handle_connection(
                 is_chunked = true;
             } else if key.eq_ignore_ascii_case("range") {
                 range_hdr = Some(val.to_string());
+            } else if key.eq_ignore_ascii_case("if-none-match") {
+                if_none_match_hdr = Some(val.to_string());
             } else if key.eq_ignore_ascii_case("origin") {
                 origin_hdr = Some(val.to_string());
             } else if key.eq_ignore_ascii_case("x-agy-token") {
@@ -1226,7 +1258,14 @@ fn handle_connection(
         };
 
         if let Some(file_path) = resolved {
-            return serve_file(&mut stream, &file_path, range_hdr.as_deref(), head_only, origin);
+            return serve_file(
+                &mut stream,
+                &file_path,
+                range_hdr.as_deref(),
+                if_none_match_hdr.as_deref(),
+                head_only,
+                origin,
+            );
         }
     }
 
@@ -1299,6 +1338,23 @@ mod tests {
         assert!(hdr_ok.contains("Content-Type: video/mp4"));
         assert!(hdr_ok.contains("Access-Control-Allow-Origin: https://127.0.0.1:53265"));
         assert_eq!(body_ok, b"0123456789ABCDEF");
+
+        let etag = hdr_ok
+            .lines()
+            .find_map(|l| {
+                let (k, v) = l.split_once(':')?;
+                k.trim().eq_ignore_ascii_case("etag").then(|| v.trim().to_string())
+            })
+            .expect("200 OK must include ETag header");
+
+        // Matching If-None-Match must return 304 Not Modified with empty body
+        let (st_304, hdr_304, body_304) = http_raw(
+            port,
+            format!("GET /assets/sample.mp4 HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nIf-None-Match: {etag}\r\nConnection: close\r\n\r\n").as_bytes(),
+        );
+        assert_eq!(st_304, 304);
+        assert!(hdr_304.contains(&format!("ETag: {etag}")));
+        assert!(body_304.is_empty());
 
         // External origin must NOT receive Access-Control-Allow-Origin
         let (st_ext, hdr_ext, _) = http_raw(
