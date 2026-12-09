@@ -564,13 +564,20 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       });
     }
 
+    function buildMediaApiHeaders(extra) {
+      const headers = Object.assign({}, extra || {});
+      const tok = window.__AGY_MEDIA_TOKEN__ ? String(window.__AGY_MEDIA_TOKEN__) : '';
+      if (tok) headers['X-Agy-Token'] = tok;
+      return headers;
+    }
+
     async function uploadMediaToServer(file, fallbackName) {
       const base = window.__AGY_MEDIA_BASE_URL__ ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '') : '';
       if (!base) return null;
       try {
         const resp = await fetch(`${base}/upload?name=${encodeURIComponent(file.name || fallbackName)}`, {
           method: 'POST',
-          headers: { 'Content-Type': file.type || 'application/octet-stream' },
+          headers: buildMediaApiHeaders({ 'Content-Type': file.type || 'application/octet-stream' }),
           body: file
         });
         if (resp.ok) {
@@ -1010,7 +1017,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         try {
           const resp = await fetch(`${base}/delete_media`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: buildMediaApiHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify({ url: targetUrl })
           });
           if (resp.ok) {
@@ -1211,7 +1218,9 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       const base = window.__AGY_MEDIA_BASE_URL__ ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '') : '';
       if (!base) return;
       try {
-        const resp = await fetch(`${base}/user_media_list`);
+        const resp = await fetch(`${base}/user_media_list`, {
+          headers: buildMediaApiHeaders()
+        });
         if (!resp.ok) return;
         const info = await resp.json();
         if (info && info.ok) {

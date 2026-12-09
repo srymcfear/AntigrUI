@@ -23,23 +23,176 @@ const BOOT_ASSETS_PLACEHOLDER: &str = "/*__BOOT_ASSETS_PLACEHOLDER__*/{}";
 const BUILD_VER_PLACEHOLDER: &str = r#"/*__BUILD_VER_PLACEHOLDER__*/"dev""#;
 const LAZY_MODULES: &[&str] = &["studio.js", "boot.js", "reveal.js"];
 
-/// Strips indentation, blank lines, and pure `//` comment lines to cut parse/payload size safely.
+/// Strips indentation, blank lines, and pure `//` comment lines outside string/template literals
+/// to cut parse/payload size safely without mutating multi-line backtick strings.
 pub fn compact_js(src: &str) -> String {
     let mut out = String::with_capacity(src.len());
+    let mut in_single = false;
+    let mut in_double = false;
+    let mut in_block_comment = false;
+    // Stack of brace depths for nested `${ ... }` inside template literals.
+    // Empty stack = not inside a template literal.
+    // Top == 0 means currently scanning raw template literal text (not inside `${...}`).
+    // Top > 0 means currently inside a `${...}` expression at that brace nesting depth.
+    let mut template_expr_depths: Vec<u32> = Vec::new();
+
     for line in src.lines() {
-        let trimmed = line.trim();
-        if trimmed.is_empty() {
-            continue;
+        let in_raw_template = template_expr_depths.last().copied() == Some(0);
+        let protected = in_single || in_double || in_raw_template || in_block_comment;
+
+        if protected {
+            out.push_str(line);
+            out.push('\n');
+        } else {
+            let trimmed = line.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            if trimmed == "//"
+                || trimmed.starts_with("// ")
+                || trimmed.starts_with("//=")
+                || trimmed.starts_with("//-")
+            {
+                continue;
+            }
+            out.push_str(trimmed);
+            out.push('\n');
         }
-        if trimmed == "//"
-            || trimmed.starts_with("// ")
-            || trimmed.starts_with("//=")
-            || trimmed.starts_with("//-")
-        {
-            continue;
+
+        // Advance lexer state across this line so the next line knows whether it is protected.
+        let bytes = line.as_bytes();
+        let mut i = 0usize;
+        let mut last_sig: u8 = b';';
+        while i < bytes.len() {
+            let b = bytes[i];
+            if in_block_comment {
+                if b == b'*' && i + 1 < bytes.len() && bytes[i + 1] == b'/' {
+                    in_block_comment = false;
+                    i += 2;
+                    continue;
+                }
+                i += 1;
+                continue;
+            }
+            if in_single {
+                if b == b'\\' {
+                    i += 2;
+                    continue;
+                }
+                if b == b'\'' {
+                    in_single = false;
+                    last_sig = b'\'';
+                }
+                i += 1;
+                continue;
+            }
+            if in_double {
+                if b == b'\\' {
+                    i += 2;
+                    continue;
+                }
+                if b == b'"' {
+                    in_double = false;
+                    last_sig = b'"';
+                }
+                i += 1;
+                continue;
+            }
+            if template_expr_depths.last().copied() == Some(0) {
+                if b == b'\\' {
+                    i += 2;
+                    continue;
+                }
+                if b == b'`' {
+                    template_expr_depths.pop();
+                    last_sig = b'`';
+                    i += 1;
+                    continue;
+                }
+                if b == b'$' && i + 1 < bytes.len() && bytes[i + 1] == b'{' {
+                    if let Some(top) = template_expr_depths.last_mut() {
+                        *top = 1;
+                    }
+                    last_sig = b'{';
+                    i += 2;
+                    continue;
+                }
+                i += 1;
+                continue;
+            }
+
+            // Normal JS code (or inside `${...}` expression)
+            if b == b'/' && i + 1 < bytes.len() {
+                if bytes[i + 1] == b'/' {
+                    break; // rest of line is line comment
+                }
+                if bytes[i + 1] == b'*' {
+                    in_block_comment = true;
+                    i += 2;
+                    continue;
+                }
+                // Heuristic for JS regex literal `/pattern/flags` following operator/delimiter
+                let regex_start = matches!(
+                    last_sig,
+                    b'=' | b'(' | b',' | b'[' | b':' | b'!' | b'?' | b'&' | b'|' | b';' | b'{' | b'}' | b'~'
+                );
+                if regex_start {
+                    i += 1;
+                    let mut in_class = false;
+                    while i < bytes.len() {
+                        let rb = bytes[i];
+                        if rb == b'\\' {
+                            i += 2;
+                            continue;
+                        }
+                        if rb == b'[' {
+                            in_class = true;
+                        } else if rb == b']' {
+                            in_class = false;
+                        } else if rb == b'/' && !in_class {
+                            i += 1;
+                            break;
+                        }
+                        i += 1;
+                    }
+                    last_sig = b'/';
+                    continue;
+                }
+            }
+            match b {
+                b'\'' => in_single = true,
+                b'"' => in_double = true,
+                b'`' => template_expr_depths.push(0),
+                b'{' => {
+                    if let Some(top) = template_expr_depths.last_mut() {
+                        if *top > 0 {
+                            *top += 1;
+                        }
+                    }
+                    last_sig = b'{';
+                }
+                b'}' => {
+                    if let Some(top) = template_expr_depths.last_mut() {
+                        if *top > 0 {
+                            *top -= 1;
+                        }
+                    }
+                    last_sig = b'}';
+                }
+                _ if !b.is_ascii_whitespace() => {
+                    last_sig = b;
+                }
+                _ => {}
+            }
+            i += 1;
         }
-        out.push_str(trimmed);
-        out.push('\n');
+
+        // Single/double-quoted JS strings cannot span lines unless escaped with trailing `\`.
+        let trailing_escapes = bytes.iter().rev().take_while(|&&c| c == b'\\').count();
+        if trailing_escapes % 2 == 0 {
+            in_single = false;
+            in_double = false;
+        }
     }
     out
 }
@@ -382,5 +535,26 @@ mod tests {
         let err = resolve_asset_value(&Value::String("assets/does_not_exist.png".into()), &paths.themes_dir)
             .unwrap_err();
         assert!(err.to_string().contains("Theme asset not found"));
+    }
+
+    #[test]
+    fn compact_js_preserves_template_literals_and_regex_quotes() {
+        let sample = r#"
+  // top-level comment to strip
+  const RX = /what'?s\s+next/i;
+  const tpl = `
+    // preserved line inside template
+      indented line
+  `;
+  // trailing comment to strip
+  const after = 1;
+"#;
+        let out = compact_js(sample);
+        assert!(!out.contains("top-level comment"));
+        assert!(!out.contains("trailing comment"));
+        assert!(out.contains("const RX = /what'?s\\s+next/i;"));
+        assert!(out.contains("    // preserved line inside template"));
+        assert!(out.contains("      indented line"));
+        assert!(out.contains("const after = 1;"));
     }
 }

@@ -186,17 +186,22 @@ pub fn filter_antigravity_pages(targets: Vec<CdpTarget>) -> Vec<CdpTarget> {
             if t.target_type != "page" || t.web_socket_debugger_url.is_empty() {
                 return false;
             }
-            if t.url.starts_with("devtools://")
-                || t.url.starts_with("chrome-extension://")
-                || t.url.starts_with("data:")
+            let lower = t.url.to_ascii_lowercase();
+            if lower.starts_with("devtools://")
+                || lower.starts_with("chrome-extension://")
+                || lower.starts_with("data:")
+                || lower.starts_with("about:")
+                || lower.starts_with("http://127.0.0.1")
+                || lower.starts_with("http://localhost")
+                || lower.starts_with("http://[::1]")
             {
                 return false;
             }
             // Strictly attach only to Antigravity UI (`https://127.0.0.1:` or workbench/launchpad),
-            // never to user localhost dev servers (`http://127.0.0.1:8787/`, etc.).
-            t.url.starts_with("https://127.0.0.1:")
-                || t.url.contains("workbench")
-                || t.url.contains("launchpad")
+            // never to user localhost HTTP dev servers (even if their path contains `workbench`).
+            lower.starts_with("https://127.0.0.1:")
+                || lower.contains("workbench")
+                || lower.contains("launchpad")
         })
         .collect()
 }
@@ -408,6 +413,20 @@ mod tests {
                 title: "Workbench".into(),
                 url: "vscode-file://vscode-app/workbench.html".into(),
                 web_socket_debugger_url: "ws://127.0.0.1:9000/devtools/page/5".into(),
+            },
+            CdpTarget {
+                id: "6".into(),
+                target_type: "page".into(),
+                title: "UserLocalWorkbench".into(),
+                url: "http://localhost:3000/workbench".into(),
+                web_socket_debugger_url: "ws://127.0.0.1:9000/devtools/page/6".into(),
+            },
+            CdpTarget {
+                id: "7".into(),
+                target_type: "page".into(),
+                title: "UserLocalLaunchpad".into(),
+                url: "http://127.0.0.1:5173/launchpad".into(),
+                web_socket_debugger_url: "ws://127.0.0.1:9000/devtools/page/7".into(),
             },
         ];
 

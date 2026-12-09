@@ -431,6 +431,28 @@ foreach ($Dir in $SearchDirs) {{
 }
 
 #[cfg(target_os = "macos")]
+fn xml_escape(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&apos;")
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+fn systemd_quote(s: &str) -> String {
+    format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+#[cfg(unix)]
+fn is_dedicated_daemon_bin(path: &Path) -> bool {
+    path.file_stem()
+        .and_then(|s| s.to_str())
+        .map(|s| s.eq_ignore_ascii_case("agy-theme-daemon"))
+        .unwrap_or(false)
+}
+
+#[cfg(target_os = "macos")]
 fn install_macos(paths: &AppPaths, no_startup: bool, watch_themes: bool) -> Result<()> {
     use std::process::Command;
     if no_startup {
@@ -444,6 +466,11 @@ fn install_macos(paths: &AppPaths, no_startup: bool, watch_themes: bool) -> Resu
     fs::create_dir_all(&plist_dir)?;
     let plist_path = plist_dir.join(format!("{SERVICE_LABEL}.plist"));
 
+    let subcmd_arg = if is_dedicated_daemon_bin(&daemon_exe) {
+        ""
+    } else {
+        "        <string>daemon</string>\n"
+    };
     let extra_arg = if watch_themes {
         "        <string>--watch-themes</string>\n"
     } else {
@@ -459,7 +486,7 @@ fn install_macos(paths: &AppPaths, no_startup: bool, watch_themes: bool) -> Resu
     <key>ProgramArguments</key>
     <array>
         <string>{}</string>
-        <string>--root</string>
+{subcmd_arg}        <string>--root</string>
         <string>{}</string>
 {extra_arg}    </array>
     <key>WorkingDirectory</key>
@@ -475,11 +502,11 @@ fn install_macos(paths: &AppPaths, no_startup: bool, watch_themes: bool) -> Resu
 </dict>
 </plist>
 "#,
-        daemon_exe.display(),
-        paths.root.display(),
-        paths.root.display(),
-        paths.log_file.display(),
-        paths.log_file.display(),
+        xml_escape(&daemon_exe.to_string_lossy()),
+        xml_escape(&paths.root.to_string_lossy()),
+        xml_escape(&paths.root.to_string_lossy()),
+        xml_escape(&paths.log_file.to_string_lossy()),
+        xml_escape(&paths.log_file.to_string_lossy()),
     );
     fs::write(&plist_path, plist)?;
 
@@ -490,6 +517,11 @@ fn install_macos(paths: &AppPaths, no_startup: bool, watch_themes: bool) -> Resu
         .args(["load", "-w", &plist_path.to_string_lossy()])
         .output();
     println!("[install] LaunchAgent installed: {}", plist_path.display());
+    if read_port_info().is_none() {
+        println!(
+            "[install] Note: DevToolsActivePort not found yet. Launch Antigravity with `--remote-debugging-port=0`."
+        );
+    }
     Ok(())
 }
 
@@ -507,12 +539,16 @@ fn install_linux(paths: &AppPaths, no_startup: bool, watch_themes: bool) -> Resu
     fs::create_dir_all(&unit_dir)?;
     let unit_path = unit_dir.join(SYSTEMD_UNIT);
 
+    let subcmd = if is_dedicated_daemon_bin(&daemon_exe) {
+        ""
+    } else {
+        " daemon"
+    };
     let extra = if watch_themes { " --watch-themes" } else { "" };
+    let root_q = systemd_quote(&paths.root.to_string_lossy());
+    let exe_q = systemd_quote(&daemon_exe.to_string_lossy());
     let unit = format!(
-        "[Unit]\nDescription=Antigravity Custom Theme Rust Daemon\nAfter=default.target\n\n[Service]\nType=simple\nWorkingDirectory={}\nExecStart={} --root \"{}\"{extra}\nRestart=always\nRestartSec=3\n\n[Install]\nWantedBy=default.target\n",
-        paths.root.display(),
-        daemon_exe.display(),
-        paths.root.display(),
+        "[Unit]\nDescription=Antigravity Custom Theme Rust Daemon\nAfter=default.target\n\n[Service]\nType=simple\nWorkingDirectory={root_q}\nExecStart={exe_q}{subcmd} --root {root_q}{extra}\nRestart=always\nRestartSec=3\n\n[Install]\nWantedBy=default.target\n"
     );
     fs::write(&unit_path, unit)?;
 
@@ -527,6 +563,11 @@ fn install_linux(paths: &AppPaths, no_startup: bool, watch_themes: bool) -> Resu
     } else {
         let pid = start_daemon(paths, watch_themes)?;
         println!("[install] systemd --user unavailable; started detached daemon (PID {pid}).");
+    }
+    if read_port_info().is_none() {
+        println!(
+            "[install] Note: DevToolsActivePort not found yet. Launch Antigravity with `--remote-debugging-port=0`."
+        );
     }
     Ok(())
 }

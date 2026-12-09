@@ -73,7 +73,12 @@ pub fn is_pid_alive(pid: u32) -> bool {
     extern "C" {
         fn kill(pid: i32, sig: i32) -> i32;
     }
-    unsafe { kill(pid as i32, 0) == 0 }
+    let res = unsafe { kill(pid as i32, 0) };
+    if res == 0 {
+        return true;
+    }
+    // EPERM (1) indicates the process exists but belongs to another user.
+    std::io::Error::last_os_error().raw_os_error() == Some(1)
 }
 
 #[cfg(windows)]
@@ -211,7 +216,29 @@ pub fn spawn_detached(exe: &Path, args: &[&str], workdir: &Path) -> Result<u32> 
         Ok(child.id())
     }
 
-    #[cfg(not(windows))]
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        extern "C" {
+            fn setsid() -> i32;
+        }
+        let mut cmd = Command::new(exe);
+        cmd.args(args)
+            .current_dir(workdir)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        unsafe {
+            cmd.pre_exec(|| {
+                let _ = setsid();
+                Ok(())
+            });
+        }
+        let child = cmd.spawn()?;
+        Ok(child.id())
+    }
+
+    #[cfg(all(not(windows), not(unix)))]
     {
         let mut cmd = Command::new(exe);
         cmd.args(args)

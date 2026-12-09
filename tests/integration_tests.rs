@@ -295,22 +295,55 @@ fn media_server_full_http_contract() {
     assert!(hdr_eng.contains("application/javascript"));
     assert!(body_eng.starts_with(b"window.__AGY_LAZY_STUDIO__"));
 
-    // 7. OPTIONS /upload -> 204 with CORS
+    // 7. OPTIONS /upload -> 204 for allowed origin, 403 for untrusted external origin
     let (st_opt, hdr_opt, _) = http_raw(
         port,
         format!(
-            "OPTIONS /upload HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
+            "OPTIONS /upload HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: https://127.0.0.1:53265\r\nConnection: close\r\n\r\n"
         )
         .as_bytes(),
     );
     assert_eq!(st_opt, 204);
-    assert!(hdr_opt.contains("Access-Control-Allow-Origin: *"));
+    assert!(hdr_opt.contains("Access-Control-Allow-Origin: https://127.0.0.1:53265"));
+    assert!(hdr_opt.contains("X-Agy-Token"));
+
+    let (st_opt_bad, _, _) = http_raw(
+        port,
+        format!(
+            "OPTIONS /upload HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: https://evil.example\r\nConnection: close\r\n\r\n"
+        )
+        .as_bytes(),
+    );
+    assert_eq!(st_opt_bad, 403);
+
+    let token = srv.token().to_string();
+
+    // 7b. Unauthenticated API call -> 401; disallowed upload extension -> 415
+    let (st_unauth, _, _) = http_raw(
+        port,
+        format!(
+            "GET /user_media_list HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
+        )
+        .as_bytes(),
+    );
+    assert_eq!(st_unauth, 401);
+
+    let req_bad_ext = [
+        format!(
+            "POST /upload?name=payload.js HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nX-Agy-Token: {token}\r\nContent-Length: 4\r\nConnection: close\r\n\r\n"
+        )
+        .into_bytes(),
+        b"noop".to_vec(),
+    ]
+    .concat();
+    let (st_bad_ext, _, _) = http_raw(port, &req_bad_ext);
+    assert_eq!(st_bad_ext, 415);
 
     // 8. POST /upload (Content-Length) + duplicate check
     let vid_payload = b"INTEGRATION_VIDEO_PAYLOAD_ABCDEF";
     let req_up1 = [
         format!(
-            "POST /upload?name=clip%201.mp4 HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            "POST /upload?name=clip%201.mp4 HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nX-Agy-Token: {token}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
             vid_payload.len()
         )
         .into_bytes(),
@@ -336,7 +369,7 @@ fn media_server_full_http_contract() {
     let chunked_body = format!("{:x}\r\n", img_bytes.len());
     let req_chunked = [
         format!(
-            "POST /upload?name=clip_chunked.png HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
+            "POST /upload?name=clip_chunked.png HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nX-Agy-Token: {token}\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
         )
         .into_bytes(),
         chunked_body.into_bytes(),
@@ -354,7 +387,7 @@ fn media_server_full_http_contract() {
     let (st_list, _, body_list) = http_raw(
         port,
         format!(
-            "GET /user_media_list HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
+            "GET /user_media_list HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nX-Agy-Token: {token}\r\nConnection: close\r\n\r\n"
         )
         .as_bytes(),
     );
@@ -376,7 +409,7 @@ fn media_server_full_http_contract() {
     let del_json = serde_json::to_vec(&json!({ "url": uploaded_url })).unwrap();
     let req_del = [
         format!(
-            "POST /delete_media HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            "POST /delete_media HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nX-Agy-Token: {token}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
             del_json.len()
         )
         .into_bytes(),

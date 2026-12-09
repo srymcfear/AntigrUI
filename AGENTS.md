@@ -2,13 +2,12 @@
 
 ## 0. Tài Liệu Bắt Buộc Đọc Khi Mở Phiên Mới
 1. `PROGRESS.md` (xác định phase hiện tại, việc đã xong, bằng chứng nghiệm thu, đọc 5 dòng handoff của phiên trước).
-2. `DECISIONS.md` (nắm các quyết định kiến trúc đã đóng băng D1–D8, tuyệt đối không lật lại).
-3. `TAWA_MOD_NOTES.md` (kiến trúc tổng thể hiện hữu, các tính năng Tawa bắt buộc bảo toàn 100% và global debug hooks).
-4. `references/theme-schema.md` (schema `themes.json` và ghi chú selector DOM Electron).
+2. `DECISIONS.md` (nắm các quyết định kiến trúc đã đóng băng, tuyệt đối không lật lại).
+3. `references/theme-schema.md` (schema `themes.json` và ghi chú selector DOM Electron).
 
 ## 1. Thứ Tự Nguồn Sự Thật (Hierarchy of Truth)
 1. Mã nguồn thực tế, kết quả `cargo test`, và đo đạc runtime thực tế qua CDP (`DevToolsActivePort` / `agy-theme verify`).
-2. `DECISIONS.md` và `TAWA_MOD_NOTES.md`.
+2. `DECISIONS.md` và `README.md`.
 3. Đầu ra từ AI / Mô hình ngôn ngữ (chỉ mang tính tư vấn; mọi selector DOM, khóa config và chữ ký hàm phải kiểm chứng trong code thật trước khi dùng).
 
 ## 2. Kỷ Luật Phạm Vi & Ranh Giới An Toàn (Scope & Safety Discipline)

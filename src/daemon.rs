@@ -91,6 +91,7 @@ fn build_injected_source(
     paths: &AppPaths,
     md5_cache: &Md5Cache,
     media_port: u16,
+    media_token: &str,
     missing_logged: &AtomicBool,
     echo_stdout: bool,
 ) -> Option<String> {
@@ -119,6 +120,7 @@ fn build_injected_source(
         String::new()
     };
     let media_base_json = serde_json::to_string(&media_base).unwrap_or_else(|_| r#""""#.into());
+    let media_token_json = serde_json::to_string(media_token).unwrap_or_else(|_| r#""""#.into());
 
     let payload_code = match fs::read_to_string(&paths.payload_js) {
         Ok(s) => s,
@@ -133,10 +135,17 @@ fn build_injected_source(
     };
 
     let mut out = String::with_capacity(
-        media_base_json.len() + cfg_json.len() + media_json.len() + payload_code.len() + 128,
+        media_base_json.len()
+            + media_token_json.len()
+            + cfg_json.len()
+            + media_json.len()
+            + payload_code.len()
+            + 160,
     );
     out.push_str("window.__AGY_MEDIA_BASE_URL__ = ");
     out.push_str(&media_base_json);
+    out.push_str(";\nwindow.__AGY_MEDIA_TOKEN__ = ");
+    out.push_str(&media_token_json);
     out.push_str(";\nwindow.__AGY_INITIAL_CONFIG__ = ");
     out.push_str(&cfg_json);
     out.push_str(";\nwindow.__AGY_USER_MEDIA__ = ");
@@ -146,11 +155,13 @@ fn build_injected_source(
     Some(out)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn spawn_session(
     target: CdpTarget,
     paths: Arc<AppPaths>,
     md5_cache: Md5Cache,
     media_port: u16,
+    media_token: Arc<String>,
     sessions: SessionMap,
     missing_logged: Arc<AtomicBool>,
     echo_stdout: bool,
@@ -180,6 +191,7 @@ fn spawn_session(
             &paths,
             &md5_cache,
             media_port,
+            &media_token,
             &sessions,
             &missing_logged,
             echo_stdout,
@@ -200,6 +212,7 @@ fn run_session_loop(
     paths: &AppPaths,
     md5_cache: &Md5Cache,
     media_port: u16,
+    media_token: &str,
     sessions: &SessionMap,
     missing_logged: &AtomicBool,
     echo_stdout: bool,
@@ -237,9 +250,14 @@ fn run_session_loop(
                        doc_script_id: &mut Option<String>,
                        pending_doc_script_call_id: &mut Option<u64>|
      -> Result<()> {
-        let Some(src) =
-            build_injected_source(paths, md5_cache, media_port, missing_logged, echo_stdout)
-        else {
+        let Some(src) = build_injected_source(
+            paths,
+            md5_cache,
+            media_port,
+            media_token,
+            missing_logged,
+            echo_stdout,
+        ) else {
             return Ok(());
         };
         if let Some(old_id) = doc_script_id.take() {
@@ -408,16 +426,38 @@ fn run_session_loop(
                             .pointer("/params/frame/parentId")
                             .map(Value::is_null)
                             .unwrap_or(true);
-                    if is_top_frame
-                        && inject_full(
-                            &mut ws,
-                            &mut next_id,
-                            &mut doc_script_id,
-                            &mut pending_doc_script_call_id,
-                        )
-                        .is_err()
-                    {
-                        return;
+                    if is_top_frame {
+                        if doc_script_id.is_none() {
+                            if inject_full(
+                                &mut ws,
+                                &mut next_id,
+                                &mut doc_script_id,
+                                &mut pending_doc_script_call_id,
+                            )
+                            .is_err()
+                            {
+                                return;
+                            }
+                        } else {
+                            // `Page.addScriptToEvaluateOnNewDocument` already executes on new top-frame
+                            // documents; sync only fresh theme_config.json instead of double-evaluating 100KB+.
+                            let cfg = read_config(&paths.config_json);
+                            if let Ok(cfg_json) = serde_json::to_string(&Value::Object(cfg)) {
+                                let expr = format!(
+                                    "window.__AGY_INITIAL_CONFIG__ = {cfg_json}; if (window.__ANTIGRAVITY_APPLY_CUSTOM_THEME__) {{ window.__ANTIGRAVITY_APPLY_CUSTOM_THEME__({cfg_json}, {{ skipSave: true }}); }}"
+                                );
+                                if send_cdp(
+                                    &mut ws,
+                                    &mut next_id,
+                                    "Runtime.evaluate",
+                                    json!({ "expression": expr, "awaitPromise": false }),
+                                )
+                                .is_err()
+                                {
+                                    return;
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -455,6 +495,7 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
     let mut media_srv =
         MediaServer::start(Arc::clone(&paths), Arc::clone(&md5_cache), preferred_media_port())?;
     let media_port = media_srv.port();
+    let media_token = Arc::new(media_srv.token().to_string());
 
     let sessions: SessionMap = Arc::new(Mutex::new(HashMap::new()));
     let missing_logged = Arc::new(AtomicBool::new(false));
@@ -576,6 +617,7 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
                             Arc::clone(&paths),
                             Arc::clone(&md5_cache),
                             media_port,
+                            Arc::clone(&media_token),
                             Arc::clone(&sessions),
                             Arc::clone(&missing_logged),
                             opts.echo_stdout,
