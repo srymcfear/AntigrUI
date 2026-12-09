@@ -1,133 +1,222 @@
-# Antigravity Custom Theme Mod — Tawa Rust Edition
+# AntigraUI — Antigravity Custom Theme Engine (FEAR Rust Edition)
 
-Trình tùy biến giao diện nền động, màn hình khởi động và hiệu ứng kính mờ dựng sẵn cho **Antigravity** mà không can thiệp vào tệp cài đặt gốc (`app.asar`) của ứng dụng. Phiên bản **Tawa Rust Edition** thay thế hoàn toàn daemon Node.js, trình đóng gói Python và script VBS bằng hai tệp thực thi native (`agy-theme.exe` và `agy-theme-daemon.exe`) dùng bộ nhớ thấp và nạp tài nguyên theo nhu cầu (**Lazy HTTP**).
+Trình tùy biến giao diện nền động, màn hình khởi động **`JOIN FEAR`** và hiệu ứng kính mờ dựng sẵn cho **Antigravity** mà **không can thiệp vào tệp cài đặt gốc (`app.asar`)** của ứng dụng.
 
-![Minh họa giao diện Antigravity Custom Theme](docs/demo.webp)
+Dự án chạy bằng **2 binary Rust native siêu nhẹ** (`agy-theme` & `agy-theme-daemon`), không cần `Node.js` hay `Python` khi vận hành, tiêu thụ **~1 MB RAM**, **0% Idle CPU**, **im lặng 100% (không voice/âm thanh)** và nạp tài nguyên theo nhu cầu (**Lazy HTTP**).
 
-> Mã nguồn này được phát triển và mở rộng dựa trên dự án mã nguồn mở [antigravity-custom-theme-skill](https://github.com/giakiet22102006/antigravity-custom-theme-skill) (giấy phép MIT).
+![Minh họa giao diện AntigraUI](docs/demo.webp)
 
----
-
-## Giới thiệu kiến trúc
-
-Hệ thống vận hành theo mô hình hai lớp tách biệt nhằm giữ ổn định khi Antigravity cập nhật phiên bản mới:
-
-1. **Daemon nền & HTTP Media Server Rust (`src/daemon.rs`, `src/media.rs`, `agy-theme-daemon.exe`):**
-   - Biên dịch với `windows_subsystem = "windows"` nên chạy ngầm không cửa sổ console, không cần `Node.js`, `Python` hay `wscript.exe`.
-   - Tự động dò tệp `DevToolsActivePort` của Antigravity, chỉ gắn vào các trang giao diện hợp lệ (`https://127.0.0.1:*`, `workbench`, `launchpad`) và chặn chặt mọi dev server HTTP cục bộ (`http://127.0.0.1:*`, `http://localhost:*`, `http://[::1]*` kể cả khi URL chứa `workbench`/`launchpad`).
-   - Bật `Page.setBypassCSP({ enabled: true })`, bỏ `Runtime.enable` để giảm giữ tham chiếu heap V8, dọn `Page.removeScriptToEvaluateOnNewDocument` cũ trước khi nạp lại và tránh inject kép trên `Page.frameNavigated`.
-   - Mở HTTP Media Server cục bộ bằng `std::net::TcpListener` (blocking `accept()`, giới hạn tối đa 32 kết nối đồng thời) trên `127.0.0.1:47821` (hoặc `AGY_MEDIA_PORT`) phục vụ `/assets/*`, `/user_media/*` và `/engine/*.js` theo luồng 64 KiB, hỗ trợ `Range 206` cho video, `ETag` / `If-None-Match` (`304 Not Modified`) và `Cache-Control: public, max-age=86400`.
-   - **Bảo mật API cục bộ:** Các endpoint `/user_media_list`, `POST /upload` (whitelist đuôi ảnh/video/audio, băm MD5 theo luồng 64 KiB chống trùng) và `POST /delete_media` bắt buộc xác thực token theo phiên (`X-Agy-Token` sinh ngẫu nhiên khi khởi động daemon) và kiểm tra `Origin` chặt (chặn mọi origin web bên ngoài thay vì `CORS: *`).
-   - Theo dõi `dist/theme_payload.js` theo cặp `(modified, len)` để hot-reload đúng lúc, lưu thiết lập qua `Runtime.addBinding` (`agySaveThemeConfig`) với khóa `Mutex` + ghi file atomic tên tạm duy nhất vào `theme_config.json` và đồng bộ delta (`skipSave: true`) giữa các cửa sổ.
-
-2. **Bộ máy giao diện runtime (`engine/core.js` + 3 module lazy) & Trình đóng gói Lazy HTTP (`src/builder.rs`):**
-   - `agy-theme build` trộn `themes/themes.json` + `engine/core.js` thành `dist/theme_payload.js` siêu gọn (**~105 KB**, nén an toàn bảo toàn template literal & regex), đồng thời xuất 3 module nguội (`dist/studio.js`, `dist/boot.js`, `dist/reveal.js`) để tải lười qua `/engine/*.js?v=<build_ver>`.
-   - Chỉ nhúng nội tuyến các SVG nhỏ; toàn bộ ảnh nền, video MP4, starfield, icon, voice và 3 subset phông Mali WOFF2 được giữ làm đường dẫn tương đối để tải theo nhu cầu qua HTTP Media Server.
-   - `engine/core.js` duy trì **0 `:has()`** toàn cục và **0 live `backdrop-filter: blur(...)`** toàn cục, tách `<style id="antigravity-custom-theme-metrics">` riêng, cache state trong RAM (`__AGY_STATE_CACHE__`), cache phần tử câu chào (`__AGY_GREETING_EL__`), dùng `ResizeObserver` thay cho polling trong `tick()`, dùng `blob:` URL kèm LRU revoke, tạm dừng `<video>` khi `document.hidden`, và pre-bake lớp kính mờ trên canvas offscreen (`syncPrebakedGlass`).
+> Mã nguồn kế thừa kiến trúc nền từ [antigravity-custom-theme-skill](https://github.com/giakiet22102006/antigravity-custom-theme-skill) (MIT) và [antigravity-custom-theme-mod](https://github.com/furinamikuvn/antigravity-custom-theme-mod), đã được tối ưu hóa toàn diện về bảo mật, hiệu năng và nhận diện **Jinx Live / FEAR**.
 
 ---
 
-## Tính năng chính
+## Mục lục
 
-- **Chế độ nền Ảnh tĩnh và Video động tách biệt:** Quản lý riêng danh sách ảnh tĩnh và video đã tải lên; tự động lưu lịch sử mỗi khi chọn tệp mới, hỗ trợ xem trước và xóa trực tiếp từng mục khỏi ổ cứng. Khi tải video qua Theme Studio hoặc thả `.mp4`/`.webm`/`.mov` vào `themes/user_media/`, video sẽ tự động đặt làm hình nền động mặc định mỗi lần mở Antigravity.
-- **Preset mặc định duy nhất — `Jinx Live`:** Bảng màu Neon Xanh Cyan (`#38bdf8`) & Hồng Magenta (`#f43f8e`) kiểu Jinx/Arcane, trỏ mặc định tới tệp video cục bộ `themes/assets/jinx-bg.mp4` (tự dự phòng nền gradient `pureBg` nếu chưa chép video, và được `.gitignore` để không phình Git).
-- **Bộ phông chữ công nghệ + Graffiti ngoại tuyến (hỗ trợ đầy đủ tiếng Việt):** Toàn bộ giao diện UI/sidebar/chat/Studio sử dụng phông công nghệ vát cạnh **Chakra Petch** (`400/500/600/700`, vẫn giữ monospace cho khối code/Monaco Editor), kết hợp phông Graffiti đường phố **Sedgwick Ave Display** cho Boot HUD `JOIN FEAR` và câu chào màn hình trống — tất cả nạp lười ngoại tuyến qua Local HTTP Media Server (`/assets/fonts/*.woff2`).
-- **Thẻ `Usage` ở sidebar đồng bộ kính trong suốt:** Tự động nhận diện hộp `Usage` của Antigravity (`syncSidebarUsageCard()`, 0 `:has()`, 0 live `backdrop-filter`), phủ nền trong suốt ăn khớp theme hiện tại và giữ khoảng cách không đè lên nút **Custom theme**.
-- **Hiệu ứng vẽ nét và loang màu (Sketch Reveal):** Trích xuất đường nét trực tiếp từ khung hình video hoặc ảnh nền hiện tại qua thuật toán biên cạnh đa kênh màu kết hợp làm mượt đường cong (nạp lười qua `engine/reveal.js`).
-- **Màn hình khởi động (`JOIN FEAR` Boot HUD — im lặng 100%):** Giao diện khởi động Starfield mang thương hiệu **FEAR** (`JOIN FEAR` / `FEAR-01`), có thể bật/tắt hoặc phát lại từ bảng cài đặt (nạp lười qua `engine/boot.js`). Đã gỡ bỏ hoàn toàn mọi voice và âm thanh hệ thống.
-- **Câu chào tùy chỉnh (Custom Greeting):** Cho phép tự soạn danh sách câu chào ngẫu nhiên hiển thị trên màn hình hội thoại trống bằng phông chữ Graffiti nổi bật.
-- **Tùy biến khung chat và ảnh đại diện:** Thay đổi khung nhập liệu, bong bóng tin nhắn, ảnh đại diện User/Agent (tự nén WebP), độ tối nền và độ mờ kính (nạp lười qua `engine/studio.js`).
-
----
-
-## Yêu cầu hệ thống & Lưu ý bảo mật
-
-- **Antigravity** đang hoạt động với cổng gỡ lỗi CDP (`DevToolsActivePort`; lệnh `install` trên Windows tự động gắn cờ `--remote-debugging-port=0` vào shortcut nếu thiếu; trên macOS/Linux cần khởi chạy Antigravity kèm cờ `--remote-debugging-port=0`).
-- **Lưu ý bảo mật:** Cơ chế mod không xâm lấn dựa trên `--remote-debugging-port=0` (chỉ lắng nghe loopback `127.0.0.1`). Vì bất kỳ tiến trình nội bộ nào cùng tài khoản người dùng đều có thể kết nối cổng gỡ lỗi cục bộ của Chromium/Electron, chỉ nên sử dụng trên máy cá nhân tin cậy. Riêng Local HTTP Media Server đã được khóa bằng token phiên ngẫu nhiên (`X-Agy-Token`), giới hạn `Origin` loopback và whitelist phần mở rộng khi upload.
-- **Để chạy trực tiếp trên Windows / macOS / Linux:** Chỉ cần binary trong `target/release/` (`agy-theme` + `agy-theme-daemon`) — **không cần Node.js hay Python khi vận hành**.
-- **Chỉ cần Rust toolchain (`cargo` / `rustc`) khi tự biên dịch lại từ mã nguồn.**
+- [Tính năng nổi bật](#tính-năng-nổi-bật)
+- [Yêu cầu hệ thống & Bảo mật](#yêu-cầu-hệ-thống--bảo-mật)
+- [Hướng dẫn cài đặt cho người dùng](#hướng-dẫn-cài-đặt-cho-người-dùng)
+  - [Windows (Nhanh nhất — 1 lệnh / Click đúp)](#windows-nhanh-nhất--1-lệnh--click-đúp)
+  - [macOS / Linux](#macos--linux)
+  - [Thêm video nền mặc định (`jinx-bg.mp4`) hoặc media tùy chỉnh](#thêm-video-nền-mặc-định-jinx-bgmp4-hoặc-media-tùy-chỉnh)
+  - [Đóng gói bản Portable `.zip` cho người dùng không cài Rust](#đóng-gói-bản-portable-zip-cho-người-dùng-không-cài-rust)
+- [Bảng lệnh CLI (`agy-theme`)](#bảng-lệnh-cli-agy-theme)
+- [Kiến trúc & Bảo mật cục bộ](#kiến-trúc--bảo-mật-cục-bộ)
+- [Đối chứng hiệu năng thực tế](#đối-chứng-hiệu-năng-thực-tế)
+- [Xử lý sự cố thường gặp](#xử-lý-sự-cố-thường-gặp)
+- [Cấu trúc thư mục](#cấu-trúc-thư-mục)
+- [Giấy phép](#giấy-phép)
 
 ---
 
-## Hướng dẫn cài đặt và sử dụng
+## Tính năng nổi bật
 
-### Cách nhanh nhất trên Windows: Launcher tương tác
+- **Preset mặc định `Jinx Live` (Neon Cyan & Magenta):**
+  - Bảng màu **Xanh Cyan (`#38bdf8`) + Hồng Magenta (`#f43f8e`)** trên nền kính tối obsidian.
+  - Trỏ mặc định tới video nền động cục bộ `themes/assets/jinx-bg.mp4` (tự động hiển thị nền gradient neon `pureBg` mượt mà nếu máy chưa chép file video).
+  - Tách biệt chế độ **Ảnh tĩnh** & **Video động**; hỗ trợ tải lên, xem trước, lưu lịch sử và xóa trực tiếp từ **Theme Studio**.
+- **Bộ phông chữ Công nghệ + Graffiti ngoại tuyến (hỗ trợ đầy đủ dấu tiếng Việt):**
+  - **Chakra Petch (`400 / 500 / 600 / 700`):** Font công nghệ vát cạnh góc 45° áp dụng cho toàn bộ giao diện UI, sidebar, chat, thẻ `Usage`, bảng cài đặt và nhãn HUD *(khối `pre`, `code` và Monaco Editor vẫn giữ nguyên monospace để đọc code sắc nét)*.
+  - **Sedgwick Ave Display (`400`):** Font Graffiti đường phố cho tiêu đề Boot HUD **`JOIN FEAR`** và câu chào màn hình trống với ánh sáng neon Cyan/Magenta.
+  - Toàn bộ bộ WOFF2 (`vi`, `latin-ext`, `latin`) được nạp lười ngoại tuyến qua Local HTTP Media Server (`/assets/fonts/*.woff2`), không phụ thuộc mạng ngoài.
+- **Màn hình khởi động `JOIN FEAR` Boot HUD (Im lặng 100%):**
+  - Hiệu ứng Starfield, scanline, vòng xác thực và nhận diện **`JOIN FEAR` / `FEAR-01`** nạp lười qua `engine/boot.js`.
+  - Đã gỡ bỏ hoàn toàn mọi voice, file MP3 mặc định và âm thanh WebAudio beep.
+- **Thẻ `Usage` ở sidebar đồng bộ kính trong suốt & chống đè nút:**
+  - Tự động nhận diện hộp `Usage` của Antigravity bằng `syncSidebarUsageCard()` (cache `O(1)`, **0 `:has()`**, **0 live `backdrop-filter`**), phủ kính trong suốt ăn khớp theme và giữ khoảng cách an toàn không che cạnh dưới nút **Custom theme**.
+- **Hiệu ứng vẽ nét → loang màu (`Sketch Reveal v2`):**
+  - Trích xuất đường nét trực tiếp từ khung hình video hoặc ảnh nền hiện tại rồi loang màu mượt mà (nạp lười qua `engine/reveal.js`).
+- **Tùy biến toàn diện qua Theme Studio (`engine/studio.js`):**
+  - Mở trực tiếp từ nút **Custom theme** trên thanh bên trái hoặc trong Settings → Appearance.
+  - Tùy chỉnh độ tối nền (**Dim**), độ mờ kính pre-baked (**Blur**), khung nhập liệu, bong bóng tin nhắn, ảnh đại diện User/Agent (tự nén WebP), danh sách câu chào riêng (Custom Greeting) và Export/Import JSON cấu hình.
+- **Tối ưu GPU & FPS tuyệt đối:**
+  - **0 `:has()`** và **0 live `backdrop-filter: blur(...)`** trên toàn bộ CSS runtime.
+  - Pre-bake lớp kính mờ trên canvas offscreen (`syncPrebakedGlass`), tách `<style id="antigravity-custom-theme-metrics">` riêng, tự tạm dừng `<video>` khi cửa sổ ẩn (`document.hidden`), và cuộn ngang tự động cho bảng Markdown rộng.
 
-Chạy trực tiếp tệp **`agy-theme.bat`** ở thư mục gốc (hoặc gọi từ PowerShell):
+---
 
-```powershell
-.\agy-theme.bat install
-```
+## Yêu cầu hệ thống & Bảo mật
 
-Nếu chưa có binary trong `target/release/`, `agy-theme.bat` sẽ tự chạy `cargo build --release` ở lần đầu rồi mở menu hoặc thực thi lệnh tương ứng.
+- **Ứng dụng:** [Antigravity](https://antigravity.google/) đã cài đặt trên Windows, macOS hoặc Linux.
+- **Biên dịch từ mã nguồn:** Cần [Rust toolchain](https://rustup.rs/) (`cargo` / `rustc`). Khi đã có sẵn 2 binary trong `target/release/`, **không cần Rust, Node.js hay Python để chạy**.
+- **Cơ chế hoạt động & Lưu ý bảo mật:**
+  - Mod hoạt động không xâm lấn thông qua cờ `--remote-debugging-port=0` của Chromium/Electron (chỉ lắng nghe trên loopback `127.0.0.1`). Vì mọi tiến trình chạy cùng tài khoản hệ điều hành có thể truy cập cổng gỡ lỗi cục bộ này, chỉ nên sử dụng trên **máy cá nhân tin cậy**.
+  - **Local HTTP Media Server (`127.0.0.1:47821`)** được khóa chặt bằng token phiên ngẫu nhiên 128-bit (`X-Agy-Token`), kiểm tra `Origin` nghiêm ngặt (chặn mọi trang web bên ngoài, không dùng `CORS: *`), giới hạn whitelist phần mở rộng khi upload (`415`) và giới hạn tối đa 32 kết nối đồng thời (`503`).
 
-### Cài đặt qua script / CLI trực tiếp
+---
 
-1. **Biên dịch bản Release (nếu tự build từ mã nguồn):**
+## Hướng dẫn cài đặt cho người dùng
 
-```powershell
-cargo build --release
-```
+### Windows (Nhanh nhất — 1 lệnh / Click đúp)
 
-2. **Đóng gói `dist/theme_payload.js` và các module lazy (Lazy HTTP):**
+1. **Tải mã nguồn:**
+   ```powershell
+   git clone https://github.com/srymcfear/AntigraUI.git
+   cd AntigraUI
+   ```
+2. *(Tuỳ chọn)* Chép video nền động mặc định vào `themes\assets\jinx-bg.mp4` (xem thêm mục bên dưới).
+3. **Cài đặt & bật daemon nền:**
+   - **Cách A — PowerShell (1 lệnh):**
+     ```powershell
+     powershell -ExecutionPolicy Bypass -File .\scripts\install-win.ps1
+     ```
+   - **Cách B — Menu tương tác:** Click đúp tệp **`agy-theme.bat`** → bấm phím **`1`** (*Cài đặt & chạy ngầm tự động*).
 
-```powershell
-.\target\release\agy-theme.exe build
-```
+   Lệnh `install` sẽ tự động:
+   1. Biên dịch `cargo build --release` (nếu chưa có binary trong `target\release\`).
+   2. Đóng gói `dist\theme_payload.js` và các module lazy (`studio.js`, `boot.js`, `reveal.js`).
+   3. Gắn cờ `--remote-debugging-port=0` vào shortcut Antigravity (Desktop / Start Menu) nếu chưa có.
+   4. Đăng ký Scheduled Task **`AntigravityCustomTheme`** chạy `agy-theme-daemon.exe` ngầm không cửa sổ mỗi khi đăng nhập Windows (fallback sang Startup `.lnk` nếu thiếu quyền).
+   5. Khởi chạy daemon ngay lập tức.
 
-3. **Cài đặt tự khởi động và bật daemon nền:**
+4. **Khởi động lại Antigravity:**
+   - Đóng hoàn toàn Antigravity rồi mở lại từ Desktop / Start Menu.
+   - Màn hình **`JOIN FEAR`** xuất hiện và nút **Custom theme** sẽ hiển thị ở thanh bên trái.
 
-- **Trên Windows (PowerShell):**
+> **Cập nhật phiên bản mới về sau trên Windows:**
+> ```powershell
+> git pull origin main
+> cargo build --release
+> .\agy-theme.bat stop
+> .\agy-theme.bat build
+> .\agy-theme.bat start
+> ```
 
-```powershell
-powershell -ExecutionPolicy Bypass -File ".\scripts\install-win.ps1"
-```
+---
 
-Lệnh trên gọi `agy-theme.exe install`: gắn cờ `--remote-debugging-port=0` vào shortcut Antigravity nếu thiếu, đăng ký Windows Scheduled Task `AntigravityCustomTheme` (chạy `agy-theme-daemon.exe` khi đăng nhập, có fallback Startup `.lnk` nếu thiếu quyền), đồng thời dọn `silent-start.vbs` cũ.
-
-- **Trên macOS / Linux (Bash):**
+### macOS / Linux
 
 ```bash
-bash scripts/install-unix.sh
+git clone https://github.com/srymcfear/AntigraUI.git
+cd AntigraUI
+chmod +x scripts/install-unix.sh
+./scripts/install-unix.sh install
 ```
 
-Hỗ trợ `install` (LaunchAgent trên macOS / `systemd --user` trên Linux), `--foreground`, `stop`, `status` và `uninstall`.
-
-4. **Kiểm tra trạng thái daemon, RAM và live CDP:**
-
-```powershell
-.\target\release\agy-theme.exe status
-.\target\release\agy-theme.exe verify
-.\target\release\agy-theme.exe themes
-```
-
-Kết quả đạt yêu cầu của `verify` sẽ báo `PASS` kèm `themeActive: true`, `hasSelectorCount: 0`, `hasLiveBlurRule: false`, `settingsTriggerPresent: true` và `composerPresent: true`. Để mở bảng tùy chỉnh trong Antigravity, bấm mục **Custom theme** ở thanh bên trái.
+- Lệnh trên tự biên dịch release (nếu chưa có), đăng ký **LaunchAgent** (macOS) hoặc **`systemd --user`** (Linux) và khởi chạy daemon nền.
+- Khởi chạy Antigravity kèm cờ CDP:
+  ```bash
+  antigravity --remote-debugging-port=0
+  ```
+- Hỗ trợ thêm các chế độ: `./scripts/install-unix.sh [install|--foreground|stop|status|uninstall] [--no-startup] [--watch-themes]`.
 
 ---
 
-## Gỡ cài đặt
+### Thêm video nền mặc định (`jinx-bg.mp4`) hoặc media tùy chỉnh
 
-Để dừng daemon nền, gỡ Scheduled Task / LaunchAgent / systemd service và khôi phục giao diện mặc định trên các cửa sổ Antigravity đang mở:
+Vì file video dung lượng lớn được `.gitignore` để giữ kho Git nhẹ:
 
-```powershell
-.\target\release\agy-theme.exe uninstall
-```
+- **Cách 1 (Video mặc định của preset `Jinx Live`):**
+  Chép tệp video `.mp4` của bạn vào đường dẫn:
+  ```text
+  themes/assets/jinx-bg.mp4
+  ```
+  *(Tệp `themes/assets/*.mp4`, `*.webm`, `*.mov` đã được loại trừ khỏi Git nên không bao giờ gây xung đột khi `git pull`.)*
+- **Cách 2 (Thả trực tiếp video hoặc ảnh vào `themes/user_media/`):**
+  Thả bất kỳ file `.mp4` / `.webm` / `.mov` (hoặc ảnh `.webp` / `.png` / `.jpg`) vào thư mục `themes/user_media/`. Daemon sẽ tự quét và tự động phát video làm hình nền động mặc định mỗi lần mở Antigravity.
+- **Cách 3 (Chọn ngay trong giao diện Antigravity):**
+  Mở **Custom theme** ở sidebar → bấm **Chọn Ảnh / Video** → chọn file trên máy; file được lưu chống trùng bằng MD5 vào `themes/user_media/` và ghi nhớ tự động vào `theme_config.json`.
 
 ---
 
-## Đối chứng hiệu năng thực tế (Node/Python cũ vs Rust Edition đã tối ưu)
+### Đóng gói bản Portable `.zip` cho người dùng không cài Rust
 
-| Hạng mục đo | Trước nâng cấp (Node/Python) | Sau tối ưu (Rust Edition + Lazy Split) | Mức cải thiện |
+Nếu bạn muốn gửi cho người khác chỉ cần **giải nén và click đúp** mà không cần cài Rust/Git:
+
+1. Chạy `cargo build --release` trên máy Windows của bạn.
+2. Nén thành 1 tệp `.zip` gồm các mục sau:
+   - `agy-theme.bat`
+   - `scripts\install-win.ps1`
+   - `engine\`
+   - `themes\` *(có thể kèm sẵn `themes\assets\jinx-bg.mp4` nếu muốn)*
+   - Chỉ **2 file thực thi** trong `target\release\`: `agy-theme.exe` và `agy-theme-daemon.exe`
+3. Người nhận chỉ cần giải nén → click đúp **`agy-theme.bat`** → bấm phím **`1`** → mở lại Antigravity.
+
+---
+
+## Bảng lệnh CLI (`agy-theme`)
+
+Trên Windows gọi qua `.\agy-theme.bat <lệnh>` hoặc `.\target\release\agy-theme.exe <lệnh>`; trên macOS/Linux gọi `./target/release/agy-theme <lệnh>`:
+
+| Lệnh | Mô tả |
+| :--- | :--- |
+| `install [--no-startup] [--watch-themes]` | Build payload, gắn cờ CDP vào shortcut (Windows), đăng ký tự khởi động và bật daemon nền. |
+| `uninstall` | Dừng daemon nền, gỡ Scheduled Task / LaunchAgent / systemd và khôi phục giao diện mặc định của Antigravity. |
+| `build [--themes <p>] [--engine <p>] [--out <p>]` | Biên dịch `themes/themes.json` + `engine/core.js` → `dist/theme_payload.js` và 3 module lazy (`studio.js`, `boot.js`, `reveal.js`). |
+| `start [--watch-themes]` | Khởi chạy daemon nền không cửa sổ (`agy-theme-daemon`). |
+| `stop` | Dừng daemon nền đang chạy. |
+| `daemon [--watch-themes]` | Chạy daemon + HTTP Media Server ở foreground để xem log trực tiếp (`Ctrl+C` để dừng). |
+| `status` | Xem PID daemon, RAM thực tế (Working Set / Private), trạng thái payload và cổng CDP đang hoạt động. |
+| `verify` | Kiểm tra live CDP trực tiếp trên Antigravity (`themeActive`, `hasSelectorCount: 0`, `hasLiveBlurRule: false`, `settingsTriggerPresent`, `composerPresent`). |
+| `themes` | Liệt kê các preset được khai báo trong `themes/themes.json`. |
+
+**Biến môi trường hỗ trợ:**
+- `AGY_MEDIA_PORT`: Đổi cổng Local HTTP Media Server (mặc định `47821`).
+- `--root <dir>`: Chỉ định thư mục gốc repo thủ công (mặc định tự dò).
+
+---
+
+## Kiến trúc & Bảo mật cục bộ
+
+Hệ thống tách thành hai lớp độc lập:
+
+1. **Rust Daemon & Local HTTP Media Server (`src/daemon.rs`, `src/media.rs`, `agy-theme-daemon`):**
+   - Dò `DevToolsActivePort`, chỉ gắn vào cửa sổ giao diện Antigravity hợp lệ (`https://127.0.0.1:*`, `workbench`, `launchpad`) và chặn chặt mọi dev server HTTP cục bộ (`http://127.0.0.1:*`, `http://localhost:*`, `http://[::1]*`).
+   - Bật `Page.setBypassCSP({ enabled: true })`, không dùng `Runtime.enable`, dọn script inject cũ trước khi nạp mới và tránh inject kép khi điều hướng trang.
+   - HTTP Media Server viết thuần `std::net::TcpListener` (blocking `accept()`, tối đa 32 kết nối đồng thời), streaming 64 KiB hỗ trợ `Range 206` cho video, `ETag` / `If-None-Match` (`304 Not Modified`) và `Cache-Control: public, max-age=86400`.
+   - Các API `/user_media_list`, `POST /upload` (MD5 streaming 64 KiB chống trùng + whitelist đuôi tệp), `POST /delete_media` bắt buộc xác thực header `X-Agy-Token` và kiểm tra `Origin` chặt.
+   - Ghi cấu hình `theme_config.json` qua `Runtime.addBinding` (`agySaveThemeConfig`) bằng khóa `Mutex` + ghi file tạm duy nhất theo `(pid, seq)` và đổi tên atomic; đồng bộ delta (`skipSave: true`) giữa nhiều cửa sổ.
+2. **Runtime JS + Trình biên dịch Lazy HTTP (`engine/*.js`, `src/builder.rs`):**
+   - `agy-theme build` nén an toàn (bảo toàn template literal & regex) tạo `dist/theme_payload.js` chỉ **`97.2 KB`**, tách riêng 3 module nguội (`studio.js` `56 KB`, `boot.js` `30 KB`, `reveal.js` `21 KB`) nạp lười qua `/engine/*.js?v=<build_ver>`.
+   - Bộ phông chữ `Chakra Petch` + `Sedgwick Ave Display` (15 tệp WOFF2, tổng ~180 KB) phục vụ qua HTTP với `ETag`/`304`, tốn `0 KB` trong `theme_payload.js`.
+
+---
+
+## Đối chứng hiệu năng thực tế
+
+| Hạng mục đo | Bản Node/Python ban đầu | AntigraUI (FEAR Rust Edition — P9) | Mức cải thiện |
 | :--- | :--- | :--- | :--- |
 | **Working Set RAM daemon** | `60.71 – 63.06 MB` | **`0.48 – 1.64 MB`** | Giảm **~38× – 120×** |
 | **Private Memory daemon** | `80.68 – 86.42 MB` | **`0.94 – 1.34 MB`** | Giảm **~64× – 90×** |
 | **Idle CPU (5s delta)** | Node event loop + `fs.watch` | **`0.0000s`** (blocking `accept()`) | Không wake-up thừa |
-| **`dist/theme_payload.js`** | `1,786,039 bytes` (`1,744.2 KB`) | **`~105 KB`** (3 module lazy riêng) | Giảm **~16.5×** |
-| **Thời gian build payload** | Python script + Pillow | **`~2 ms`** (release) | Tức thì |
-| **`<style>` active (`styleBytes`)** | `53,020 bytes` | **`17,633 bytes`** (`+204 B` metrics) | Giảm **66.7%** |
+| **`dist/theme_payload.js`** | `1,786,039 bytes` (`1,744.2 KB`) | **`97.2 KB`** (3 module lazy riêng) | Giảm **~18×** |
+| **Thời gian build payload** | Python script + Pillow | **`~4 ms`** (release) | Tức thì |
 | **CSS `:has()` toàn cục** | `7` rules | **`0`** (`hasSelectorCount: 0`) | Loại bỏ **100%** |
 | **Live `backdrop-filter: blur()`** | `1` (`blur(10px)` ở modal) | **`0`** (`hasLiveBlurRule: false`) | Loại bỏ **100%** |
-| **Kiểm thử tự động (`cargo test`)** | - | **`22/22` PASS (`0` clippy warning)** | Bảo vệ hồi quy |
+| **Kiểm thử tự động** | — | **`22/22` `cargo test` + `0` Clippy warning** | Bảo vệ hồi quy |
+
+---
+
+## Xử lý sự cố thường gặp
+
+- **Đã cài nhưng Antigravity chưa đổi giao diện:**
+  1. Đảm bảo đã **đóng hẳn** Antigravity (kể cả icon dưới khay hệ thống) rồi mở lại bằng shortcut Desktop/Start Menu đã được gắn cờ `--remote-debugging-port=0`.
+  2. Chạy `.\agy-theme.bat status` và `.\agy-theme.bat verify` để xem daemon có đang nhận cổng CDP hay không.
+- **Nâng cấp từ bản cũ vẫn thấy tên/cài đặt theme cũ:**
+  Mở **Custom theme** ở sidebar trái → bấm nút **Reset** một lần để xóa cache `localStorage` cũ và áp dụng ngay `Jinx Live` + `jinx-bg.mp4`.
+- **Chưa thấy video `jinx-bg.mp4` chạy:**
+  Kiểm tra đúng đường dẫn `themes\assets\jinx-bg.mp4` (đúng tên viết thường, định dạng H.264 `.mp4`/`.webm`), sau đó tải lại cửa sổ Antigravity hoặc chọn lại trong tab **Video động** của Theme Studio.
+- **Xung đột cổng `47821`:**
+  Đặt biến môi trường `AGY_MEDIA_PORT=47822` trước khi chạy `agy-theme start`.
 
 ---
 
@@ -139,9 +228,9 @@ Kết quả đạt yêu cầu của `verify` sẽ báo `PASS` kèm `themeActive:
 │   ├── lib.rs                 # Thư viện agy_theme và UTC timestamp helper
 │   ├── main.rs                # CLI agy-theme (build, daemon, start, stop, status, install, uninstall, verify, themes)
 │   ├── bin/daemon.rs          # Binary chạy ngầm không cửa sổ agy-theme-daemon
-│   ├── builder.rs             # Trình đóng gói Lazy HTTP payload + compactor an toàn cho template literal/regex
-│   ├── media.rs               # HTTP Media Server thuần std::net (Range 206, token phiên, Origin CORS, MD5 64 KiB, giới hạn 32 kết nối)
-│   ├── daemon.rs              # Vòng lặp quản lý CDP sessions, watch file theo (mtime, size), delta sync
+│   ├── builder.rs             # Trình biên dịch Lazy HTTP payload + compactor an toàn template literal/regex
+│   ├── media.rs               # HTTP Media Server thuần std::net (Range 206, ETag/304, X-Agy-Token, Origin CORS, MD5 64 KiB)
+│   ├── daemon.rs              # Vòng lặp quản lý CDP sessions, watch file (mtime, size), delta sync
 │   ├── cdp.rs                 # HTTP /json, filter chặt target Antigravity, evaluate_once, verify_live
 │   ├── ws.rs                  # RFC 6455 WebSocket client thuần Rust (SHA-1 + masked frame 8 KiB)
 │   ├── config.rs              # Đọc/ghép atomic có Mutex cho theme_config.json và xoay vòng daemon.log
@@ -150,25 +239,30 @@ Kết quả đạt yêu cầu của `verify` sẽ báo `PASS` kèm `themeActive:
 │   ├── paths.rs               # Tự dò root, DevToolsActivePort và sibling binaries
 │   └── sys.rs                 # Win32 / Unix PID, setsid detached spawn, memory stats, working-set trim
 ├── tests/
-│   └── integration_tests.rs   # Integration test CLI, Lazy HTTP builder, HTTP bảo mật/Range/upload/delete, CDP, config/MD5
+│   └── integration_tests.rs   # Integration test CLI, Lazy HTTP builder, HTTP bảo mật/Range/ETag/upload/delete, CDP, config/MD5
 ├── engine/
-│   ├── core.js                # Nhân giao diện runtime (0 :has(), 0 live blur, pre-baked glass, DOM observer)
+│   ├── core.js                # Nhân giao diện runtime (0 :has(), 0 live blur, pre-baked glass, Usage card sync, offline fonts)
 │   ├── studio.js              # Modal Theme Studio (nạp lười qua /engine/studio.js)
-│   ├── boot.js                # Boot HUD Starfield JOIN FEAR (nạp lười qua /engine/boot.js)
+│   ├── boot.js                # Boot HUD Starfield JOIN FEAR — im lặng 100% (nạp lười qua /engine/boot.js)
 │   └── reveal.js              # Sketch Bloom Reveal v2 (nạp lười qua /engine/reveal.js)
 ├── scripts/
-│   ├── install-win.ps1        # Wrapper PowerShell gọi target/release/agy-theme.exe install
-│   └── install-unix.sh        # Wrapper Bash cho macOS / Linux
+│   ├── install-win.ps1        # Script cài đặt 1 lệnh trên Windows PowerShell
+│   └── install-unix.sh        # Script cài đặt & quản lý daemon trên macOS / Linux
 ├── themes/
-│   ├── themes.json            # Khai báo 4 preset giao diện mặc định
-│   ├── assets/                # Poster WebP, icon, starfield và phông chữ Mali WOFF2
-│   └── user_media/            # Video nền động, ảnh và âm thanh người dùng tải lên hoặc thả trực tiếp
+│   ├── themes.json            # Preset mặc định Jinx Live (trỏ assets/jinx-bg.mp4)
+│   ├── assets/
+│   │   ├── fonts/             # 15 tệp WOFF2 ngoại tuyến: Chakra Petch (400–700) & Sedgwick Ave Display (400)
+│   │   ├── agy-icon-color.png # Biểu tượng Boot HUD
+│   │   └── starfield-boot-bg.jpg # Nền sao Boot HUD
+│   └── user_media/            # Video nền động & ảnh người dùng tải lên hoặc thả trực tiếp (được .gitignore)
 ├── docs/
 │   └── demo.webp              # Ảnh động minh họa giao diện cho README
 ├── references/
-│   └── theme-schema.md        # Tài liệu cấu trúc dữ liệu themes.json
+│   └── theme-schema.md        # Đặc tả cấu trúc dữ liệu themes.json
 ├── agy-theme.bat              # Trình khởi chạy & menu CLI nhanh trên Windows
 ├── Cargo.toml                 # Khai báo crate agy-theme & cấu hình release LTO/opt-level="s"
+├── DECISIONS.md               # Nhật ký quyết định kiến trúc (D1–D17)
+├── PROGRESS.md                # Nhật ký tiến độ các phase (P0–P9)
 ├── SKILL.md                   # Đặc tả cấu trúc Skill
 └── LICENSE                    # Giấy phép MIT
 ```
