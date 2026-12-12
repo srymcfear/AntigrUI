@@ -454,6 +454,13 @@ fn cdp_filter_and_loopback_evaluate_roundtrip() {
             web_socket_debugger_url: "ws://127.0.0.1:9999/devtools/page/3".into(),
         },
         CdpTarget {
+            id: "agy-http-240".into(),
+            target_type: "page".into(),
+            title: "Session - Antigravity".into(),
+            url: "http://127.0.0.1:63574/c/70e2320d-554e-45f9-80e3-13eccbdcfa59?project=6d97b2e0".into(),
+            web_socket_debugger_url: "ws://127.0.0.1:9999/devtools/page/10".into(),
+        },
+        CdpTarget {
             id: "dev-8787".into(),
             target_type: "page".into(),
             title: "DevServer".into(),
@@ -498,7 +505,7 @@ fn cdp_filter_and_loopback_evaluate_roundtrip() {
     ];
     let filtered = filter_antigravity_pages(targets);
     let ids: Vec<&str> = filtered.iter().map(|t| t.id.as_str()).collect();
-    assert_eq!(ids, vec!["agy-https", "agy-wb", "agy-lp"]);
+    assert_eq!(ids, vec!["agy-https", "agy-wb", "agy-lp", "agy-http-240"]);
 
     // Loopback mock CDP /json + WS Runtime.evaluate
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback mock CDP");

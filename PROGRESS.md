@@ -1,6 +1,6 @@
 # PROGRESS — Antigravity Custom Theme Engine (Tawa Rust Edition)
 
-## Phase Hiện Tại: **P9 — Silent Engine (0 Voice), Jinx Live Single Preset (`assets/jinx-bg.mp4`) & Hybrid Tech/Graffiti Fonts (HOÀN TẤT 100%)**
+## Phase Hiện Tại: **P10 — Antigravity 2.40+ Local HTTP UI CDP Support & Release `v1.0.1` (HOÀN TẤT 100%)**
 
 | Phase | Trạng Thái | Commit Hash | Bằng Chứng Nghiệm Thu |
 | :--- | :--- | :--- | :--- |
@@ -13,7 +13,8 @@
 | P6 Security, Reliability, Cross-Platform & Lint Hardening (D12–D14) | 🟢 Hoàn tất | `d095494` | Token phiên `X-Agy-Token` + `Origin` allowlist + upload extension whitelist (`415`) + giới hạn 32 request (`503`) ở `MediaServer`; `Mutex` + unique `.tmp` cho `save_config_merge`; `compact_js` bảo toàn template literal/regex; chống inject kép `Page.frameNavigated`; siết filter CDP; hoàn thiện `setsid`/systemd/plist Unix; đồng bộ `README.md`/`AGENTS.md`. |
 | P7 Remove Sample MP4s, ETag/304, O(1) Greeting Cache & Poison-Safe Locks (D15) | 🟢 Hoàn tất | `e2c20d3` | Loại bỏ hoàn toàn `wallpapergeminichan.mp4` & `furina-bg.mp4` (20.8 MB) khỏi Git history và `themes.json` (dùng ảnh WebP nhẹ mặc định), fallback poster WebP ở `engine/core.js`, cache `__AGY_GREETING_EL__` trong `syncEmptyGreeting`, `ETag` + `304 Not Modified` ở `serve_file`, bỏ toàn bộ `.lock().unwrap()` runtime. `cargo test` **22/22 PASS**, `cargo clippy --all-targets -- -D warnings` **0 warning**, `node --check` 4/4 PASS. |
 | P8 FEAR Boot HUD, Sidebar Usage Glass, Drop-In Default Video & Clean Audio (D16) | 🟢 Hoàn tất | `8475fc9` | Đổi Boot HUD sang **JOIN FEAR** / `FEAR-01`; xóa 5 file Tawa `.mp3` mặc định (giữ `themes/user_media/.gitkeep`, 0 lỗi 404); tự kích hoạt video trong `themes/user_media/` làm nền động mặc định; thêm `syncSidebarUsageCard()` + CSS trong suốt (0 `:has()`, 0 live `backdrop-filter`) chống đè `#agy-custom-theme-sidebar-btn`. |
-| P9 Silent Engine, Jinx Live Default (`jinx-bg.mp4`) & Tech/Graffiti Fonts (D17) | 🟢 Hoàn tất | P9 | Xóa sạch 100% voice & WebAudio beep (`core.js`, `studio.js`, `boot.js`); tinh gọn `themes.json` còn 1 preset duy nhất `Jinx Live` (`assets/jinx-bg.mp4` + Neon Cyan/Magenta, xóa ảnh/font cũ); tích hợp ngoại tuyến **Chakra Petch** (UI công nghệ) + **Sedgwick Ave Display** (Graffiti cho Boot HUD & câu chào, hỗ trợ tiếng Việt). |
+| P9 Silent Engine, Jinx Live Default (`jinx-bg.mp4`) & Tech/Graffiti Fonts (D17) | 🟢 Hoàn tất | `28dac89` | Xóa sạch 100% voice & WebAudio beep (`core.js`, `studio.js`, `boot.js`); tinh gọn `themes.json` còn 1 preset duy nhất `Jinx Live` (`assets/jinx-bg.mp4` + Neon Cyan/Magenta, xóa ảnh/font cũ); tích hợp ngoại tuyến **Chakra Petch** (UI công nghệ) + **Sedgwick Ave Display** (Graffiti cho Boot HUD & câu chào, hỗ trợ tiếng Việt). |
+| P10 Antigravity 2.40+ Local HTTP UI CDP Support & Release `v1.0.1` (D18) | 🟢 Hoàn tất | P10 | Đồng bộ nguyên văn `filter_antigravity_pages()` trong `src/cdp.rs` theo commit mẫu `4682251` hỗ trợ Antigravity 2.40+ `http://127.0.0.1:<port>/c/...` & tiêu đề `Antigravity`; nâng `Cargo.toml` & `release.yml` lên `v1.0.1`; `cargo test` **22/22 PASS** (`16` unit + `6` integration), `agy-theme --version` = `1.0.1`, `cargo clippy --all-targets -- -D warnings` **0 warning**. |
 
 ## Bảng Đối Chứng Thực Tế Trước – Sau (Baseline P0 → P5)
 
@@ -43,8 +44,8 @@
 - [x] **P4:** Thêm `tests/integration_tests.rs`, `cargo test` 20/20 PASS (0 warning), `cargo build --release` 0 warning, cutover Node -> Rust daemon (`PID 21220`, `1.62 MB WS`), verify live CDP & HTTP Media Server `47821` PASS 100%, xóa toàn bộ file Node/Python/VBS cũ và cập nhật tài liệu.
 
 ## Nhật Ký Handoff Giữa Các Phiên (5 Dòng Tiêu Chuẩn)
-- **Phiên gần nhất hoàn tất:** Phase P4 (Cổng G3) — Release Build, Cutover sang Rust daemon, Live CDP & HTTP Verify và Cleanup hoàn tất 100%.
-- **Đã làm xong:** Tạo `tests/integration_tests.rs`, chạy `cargo test` (`20/20` PASS, 0 warning) & `cargo build --release` (`0` warning), dừng Node `PID 16072`, build Lazy HTTP `dist/theme_payload.js` (`278.6 KB` / `1 ms`), chạy `agy-theme.exe install` (Task Scheduler `AntigravityCustomTheme` đang chạy ở `PID 21220`), `agy-theme.exe verify` + HTTP `127.0.0.1:47821` PASS, xóa legacy Node/Python/VBS và cập nhật `README.md`, `TAWA_MOD_NOTES.md`, `PROGRESS.md`.
-- **File bị biến đổi:** Thêm `tests/integration_tests.rs`; xóa `daemon/theme_daemon.js`, `scripts/build_payload.py`, `scripts/uninstall.js`, `scripts/verify_cdp.js`, `silent-start.vbs`; cập nhật `README.md`, `TAWA_MOD_NOTES.md`, `PROGRESS.md`.
-- **Việc phiên tới cần làm ngay:** Dự án đã hoàn thành trọn vẹn lộ trình `P0 → P4`; các phiên sau chỉ bảo trì nếu Antigravity cập nhật DOM hoặc Sensei muốn thêm preset trong `themes/themes.json`.
-- **Cảnh báo rủi ro:** `target/release/*.exe` nằm trong `.gitignore`; nếu chuyển sang máy khác hoặc sau khi sửa `src/*.rs`, cần chạy lại `cargo build --release` trước khi gọi `agy-theme.bat` hoặc `scripts/install-win.ps1`.
+- **Phiên gần nhất hoàn tất:** Phase P10 — Antigravity 2.40+ Local HTTP UI CDP Support & Release `v1.0.1` (D18) hoàn tất 100%.
+- **Đã làm xong:** Đồng bộ nguyên văn `filter_antigravity_pages()` trong `src/cdp.rs` theo commit mẫu `4682251` (`furinamikuvn/antigravity-custom-theme-mod`), giữ nguyên `daemon.rs` & `installer.rs`, bổ sung test tích hợp `agy-http-240`, nâng version `Cargo.toml`/`Cargo.lock`/`.github/workflows/release.yml` lên `v1.0.1`, cập nhật `AGENTS.md`/`DECISIONS.md`/`README.md`/`PROGRESS.md`, `cargo test` `22/22` PASS và `cargo clippy --all-targets -- -D warnings` `0` warning.
+- **File bị biến đổi:** `src/cdp.rs`, `tests/integration_tests.rs`, `Cargo.toml`, `Cargo.lock`, `.github/workflows/release.yml`, `AGENTS.md`, `DECISIONS.md`, `PROGRESS.md`, `README.md`.
+- **Việc phiên tới cần làm ngay:** Trên máy Windows, người dùng kéo bản mới (`git fetch origin --tags && git reset --hard origin/main`) rồi chạy `scripts\install-win.ps1 -ForceDownload` để tải bộ binary `v1.0.1` mới nhất.
+- **Cảnh báo rủi ro:** `filter_antigravity_pages()` chỉ cho phép `http://127.0.0.1:*` khi tiêu đề khớp `"Antigravity"` / `"... - Antigravity"` hoặc đường dẫn có `/c/` & `project=`; nếu Antigravity 2.40+ có cửa sổ phụ khác URL/tiêu đề trên, chạy `.\agy-theme.bat status` và kiểm tra `/json` trên cổng CDP.

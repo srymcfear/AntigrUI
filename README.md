@@ -183,7 +183,7 @@ Trên Windows gọi qua `.\agy-theme.bat <lệnh>` hoặc `.\target\release\agy-
 Hệ thống tách thành hai lớp độc lập:
 
 1. **Rust Daemon & Local HTTP Media Server (`src/daemon.rs`, `src/media.rs`, `agy-theme-daemon`):**
-   - Dò `DevToolsActivePort`, chỉ gắn vào cửa sổ giao diện Antigravity hợp lệ (`https://127.0.0.1:*`, `workbench`, `launchpad`) và chặn chặt mọi dev server HTTP cục bộ (`http://127.0.0.1:*`, `http://localhost:*`, `http://[::1]*`).
+   - Dò `DevToolsActivePort`, chỉ gắn vào cửa sổ giao diện Antigravity hợp lệ (`https://127.0.0.1:*`, `workbench`, `launchpad`, và cửa sổ Antigravity 2.40+ `http://127.0.0.1:<port>/c/...` hoặc tiêu đề `Antigravity`) và chặn chặt các dev server cục bộ bên ngoài (`http://127.0.0.1:8787/`, v.v.).
    - Bật `Page.setBypassCSP({ enabled: true })`, không dùng `Runtime.enable`, dọn script inject cũ trước khi nạp mới và tránh inject kép khi điều hướng trang.
    - HTTP Media Server viết thuần `std::net::TcpListener` (blocking `accept()`, tối đa 32 kết nối đồng thời), streaming 64 KiB hỗ trợ `Range 206` cho video, `ETag` / `If-None-Match` (`304 Not Modified`) và `Cache-Control: public, max-age=86400`.
    - Các API `/user_media_list`, `POST /upload` (MD5 streaming 64 KiB chống trùng + whitelist đuôi tệp), `POST /delete_media` bắt buộc xác thực header `X-Agy-Token` và kiểm tra `Origin` chặt.

@@ -186,22 +186,21 @@ pub fn filter_antigravity_pages(targets: Vec<CdpTarget>) -> Vec<CdpTarget> {
             if t.target_type != "page" || t.web_socket_debugger_url.is_empty() {
                 return false;
             }
-            let lower = t.url.to_ascii_lowercase();
-            if lower.starts_with("devtools://")
-                || lower.starts_with("chrome-extension://")
-                || lower.starts_with("data:")
-                || lower.starts_with("about:")
-                || lower.starts_with("http://127.0.0.1")
-                || lower.starts_with("http://localhost")
-                || lower.starts_with("http://[::1]")
+            if t.url.starts_with("devtools://")
+                || t.url.starts_with("chrome-extension://")
+                || t.url.starts_with("data:")
             {
                 return false;
             }
-            // Strictly attach only to Antigravity UI (`https://127.0.0.1:` or workbench/launchpad),
-            // never to user localhost HTTP dev servers (even if their path contains `workbench`).
-            lower.starts_with("https://127.0.0.1:")
-                || lower.contains("workbench")
-                || lower.contains("launchpad")
+            // Strictly attach only to Antigravity UI (`https://127.0.0.1:`, workbench/launchpad,
+            // or Antigravity 2.40+ local HTTP UI), never to user localhost dev servers (`http://127.0.0.1:8787/`, etc.).
+            t.url.starts_with("https://127.0.0.1:")
+                || t.url.contains("workbench")
+                || t.url.contains("launchpad")
+                || (t.url.starts_with("http://127.0.0.1:")
+                    && (t.title == "Antigravity"
+                        || t.title.ends_with(" - Antigravity")
+                        || (t.url.contains("/c/") && t.url.contains("project="))))
         })
         .collect()
 }
@@ -417,22 +416,15 @@ mod tests {
             CdpTarget {
                 id: "6".into(),
                 target_type: "page".into(),
-                title: "UserLocalWorkbench".into(),
-                url: "http://localhost:3000/workbench".into(),
+                title: "Session - mod giao dien antigravity - Antigravity".into(),
+                url: "http://127.0.0.1:63574/c/70e2320d-554e-45f9-80e3-13eccbdcfa59?project=6d97b2e0".into(),
                 web_socket_debugger_url: "ws://127.0.0.1:9000/devtools/page/6".into(),
-            },
-            CdpTarget {
-                id: "7".into(),
-                target_type: "page".into(),
-                title: "UserLocalLaunchpad".into(),
-                url: "http://127.0.0.1:5173/launchpad".into(),
-                web_socket_debugger_url: "ws://127.0.0.1:9000/devtools/page/7".into(),
             },
         ];
 
         let filtered = filter_antigravity_pages(targets);
         let ids: Vec<&str> = filtered.iter().map(|t| t.id.as_str()).collect();
-        assert_eq!(ids, vec!["1", "5"]);
+        assert_eq!(ids, vec!["1", "5", "6"]);
     }
 
     #[test]

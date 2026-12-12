@@ -20,7 +20,7 @@
 - **Tiêu chuẩn mã nguồn:**
   - Zero placeholders (`// TODO`, `// phần còn lại...`), zero dead-code, zero unused-imports.
   - `engine/core.js` sau P1 phải duy trì **0 `:has()`** toàn cục và **0 live `backdrop-filter`** toàn cục.
-  - Rust CDP daemon (`src/cdp.rs`, `src/daemon.rs`) chỉ attach `https://127.0.0.1:` (và `workbench`/`launchpad`), cấm attach dev server `http://127.0.0.1:*`; bỏ `Runtime.enable`; bật `Page.setBypassCSP`; ghi file atomic; băm MD5 theo luồng 64 KB.
+  - Rust CDP daemon (`src/cdp.rs`, `src/daemon.rs`) chỉ attach `https://127.0.0.1:`, `workbench`/`launchpad`, và Antigravity 2.40+ `http://127.0.0.1:` UI targets theo `4682251`; cấm attach dev server ngoài như `http://127.0.0.1:8787/`; bỏ `Runtime.enable`; bật `Page.setBypassCSP`; ghi file atomic; băm MD5 theo luồng 64 KB.
 - **Kỷ luật commit:** Mỗi phase kết thúc bằng đúng 1 commit git chuẩn mực: `P<n>: <tóm tắt nghiệp vụ>`.
 
 ## 3. Giao Thức Cổng Tiếp Sức Model (Tier 2 — Lean Relay)
