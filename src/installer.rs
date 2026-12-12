@@ -1,15 +1,13 @@
 use crate::builder::{build_payload, BuildOptions};
 use crate::cdp::{cleanup_open_pages, fetch_targets, filter_antigravity_pages};
 use crate::paths::{read_port_info, resolve_daemon_exe, resolve_port_file, AppPaths};
-use crate::sys::{
-    find_antigravity_pids, is_pid_alive, process_memory_stats, spawn_detached, terminate_pid,
-};
+use crate::sys::{is_pid_alive, process_memory_stats, spawn_detached, terminate_pid};
 use crate::Result;
-use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::path::{Path, PathBuf};
+#[cfg(unix)]
+use std::path::Path;
 use std::thread;
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 #[cfg(target_os = "macos")]
 const SERVICE_LABEL: &str = "io.antigravity.custom-theme";
@@ -54,18 +52,14 @@ pub fn stop_daemon(paths: &AppPaths) -> Result<Option<u32>> {
 fn decode_schtasks_xml(bytes: &[u8]) -> String {
     if bytes.starts_with(&[0xFF, 0xFE]) {
         let u16s: Vec<u16> = bytes[2..]
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|&c| u16::from_le_bytes(c))
+            .chunks_exact(2)
+            .map(|c| u16::from_le_bytes([c[0], c[1]]))
             .collect();
         String::from_utf16_lossy(&u16s)
     } else if bytes.len() >= 4 && bytes[1] == 0 && bytes[3] == 0 {
         let u16s: Vec<u16> = bytes
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|&c| u16::from_le_bytes(c))
+            .chunks_exact(2)
+            .map(|c| u16::from_le_bytes([c[0], c[1]]))
             .collect();
         String::from_utf16_lossy(&u16s)
     } else {
@@ -208,44 +202,23 @@ pub fn print_status(paths: &AppPaths) {
     }
 
     match read_port_info() {
-        Some(info) => match fetch_targets(info.port, Duration::from_millis(1200)) {
-            Ok(targets) => {
-                let pages = filter_antigravity_pages(targets).len();
-                println!(
-                    "Antigravity: CDP port {} active ({} matching page(s)) [{}]",
-                    info.port,
-                    pages,
-                    info.port_file.display()
-                );
-            }
-            Err(_) => {
-                if !find_antigravity_pids().is_empty() {
-                    println!(
-                        "Antigravity: RUNNING without active CDP (stale port {} unreachable — quit Antigravity completely and reopen from shortcut) [{}]",
-                        info.port,
-                        info.port_file.display()
-                    );
-                } else {
-                    println!(
-                        "Antigravity: stopped (last CDP port {} inactive) [{}]",
-                        info.port,
-                        info.port_file.display()
-                    );
-                }
-            }
-        },
+        Some(info) => {
+            let pages = fetch_targets(info.port, Duration::from_millis(1200))
+                .map(filter_antigravity_pages)
+                .map(|v| v.len())
+                .unwrap_or(0);
+            println!(
+                "Antigravity: CDP port {} active ({} matching page(s)) [{}]",
+                info.port,
+                pages,
+                info.port_file.display()
+            );
+        }
         None => {
-            if !find_antigravity_pids().is_empty() {
-                println!(
-                    "Antigravity: RUNNING without CDP port (quit Antigravity completely and reopen from shortcut) [expected {}]",
-                    resolve_port_file().display()
-                );
-            } else {
-                println!(
-                    "Antigravity: CDP port NOT found (expected at {})",
-                    resolve_port_file().display()
-                );
-            }
+            println!(
+                "Antigravity: CDP port NOT found (expected at {})",
+                resolve_port_file().display()
+            );
         }
     }
 }
@@ -316,9 +289,7 @@ fn ps_single_quote(s: &str) -> String {
 
 #[cfg(windows)]
 fn install_windows(paths: &AppPaths, no_startup: bool, watch_themes: bool) -> Result<()> {
-    use std::os::windows::process::CommandExt;
     use std::process::Command;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
     if paths.legacy_vbs.is_file() {
         let _ = fs::remove_file(&paths.legacy_vbs);
@@ -392,47 +363,20 @@ if ($TaskRegistered) {{
         r#"
 $ErrorActionPreference = 'Stop'
 $WshShell = New-Object -ComObject WScript.Shell
-$RawSearchDirs = @(
+$SearchDirs = @(
     [Environment]::GetFolderPath('DesktopDirectory'),
-    $(if ($env:USERPROFILE) {{ Join-Path $env:USERPROFILE 'Desktop' }}),
-    $(if ($env:OneDrive) {{ Join-Path $env:OneDrive 'Desktop' }}),
-    $(if ($env:OneDriveConsumer) {{ Join-Path $env:OneDriveConsumer 'Desktop' }}),
-    $(if ($env:OneDriveCommercial) {{ Join-Path $env:OneDriveCommercial 'Desktop' }}),
     [Environment]::GetFolderPath('Programs'),
     [Environment]::GetFolderPath('Startup'),
-    (Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch')
-)
-$SeenDirs = @{{}}
-$SearchDirs = @()
-foreach ($D in $RawSearchDirs) {{
-    if ($D -and (Test-Path $D)) {{
-        $Key = $D.ToLowerInvariant()
-        if (-not $SeenDirs.ContainsKey($Key)) {{
-            $SeenDirs[$Key] = $true
-            $SearchDirs += $D
-        }}
-    }}
-}}
+    (Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar')
+) | Where-Object {{ $_ -and (Test-Path $_) }}
 
-$SeenLnk = @{{}}
 foreach ($Dir in $SearchDirs) {{
     Get-ChildItem -Path $Dir -Recurse -Filter '*.lnk' -ErrorAction SilentlyContinue | ForEach-Object {{
-        $LnkKey = $_.FullName.ToLowerInvariant()
-        if ($SeenLnk.ContainsKey($LnkKey)) {{ return }}
-        $SeenLnk[$LnkKey] = $true
         try {{
             $Sc = $WshShell.CreateShortcut($_.FullName)
-            $ScTarget = [string]$Sc.TargetPath
-            $CurArgs = [string]$Sc.Arguments
-            if ($ScTarget -imatch '\\Antigravity\.exe$') {{
-                if ($CurArgs -notmatch '--remote-debugging-port') {{
-                    $Sc.Arguments = ("$CurArgs --remote-debugging-port=0").Trim()
-                    $Sc.Save()
-                    Write-Host "[install] Patched CDP flag on shortcut: $($_.FullName)"
-                }}
-            }} elseif ($ScTarget -imatch '\\Update\.exe$' -and $CurArgs -imatch 'Antigravity\.exe') {{
-                if ($CurArgs -notmatch '--remote-debugging-port') {{
-                    $Sc.Arguments = ("$CurArgs " + '--process-start-args="--remote-debugging-port=0"').Trim()
+            if ($Sc.TargetPath -and ($Sc.TargetPath -imatch '\\Antigravity\.exe$')) {{
+                if ($Sc.Arguments -notmatch '--remote-debugging-port') {{
+                    $Sc.Arguments = ("$($Sc.Arguments) --remote-debugging-port=0").Trim()
                     $Sc.Save()
                     Write-Host "[install] Patched CDP flag on shortcut: $($_.FullName)"
                 }}
@@ -453,7 +397,6 @@ foreach ($Dir in $SearchDirs) {{
             "-Command",
             &ps_script,
         ])
-        .creation_flags(CREATE_NO_WINDOW)
         .output()?;
 
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -485,12 +428,9 @@ foreach ($Dir in $SearchDirs) {{
         .unwrap_or_default();
     println!("[install] Rust daemon running silently (PID {pid}){mem_note}.");
 
-    let cdp_live = read_port_info()
-        .and_then(|info| fetch_targets(info.port, Duration::from_millis(800)).ok())
-        .is_some();
-    if !cdp_live {
+    if read_port_info().is_none() {
         println!(
-            "[install] Note: Active Antigravity CDP port not found yet. Quit Antigravity completely (System Tray -> Quit) and reopen from Start Menu or Desktop shortcut."
+            "[install] Note: DevToolsActivePort not found yet. Quit Antigravity completely (System Tray -> Quit) and reopen from Start Menu."
         );
     }
     Ok(())
@@ -699,401 +639,5 @@ fn remove_autostart(paths: &AppPaths) {
                 .output();
             println!("[uninstall] Removed systemd user service: {}", unit.display());
         }
-    }
-}
-
-pub fn bytes_contains_ascii_or_utf16le_ci(haystack: &[u8], needle_lower_ascii: &[u8]) -> bool {
-    if needle_lower_ascii.is_empty() {
-        return true;
-    }
-    let n = needle_lower_ascii.len();
-    if haystack.windows(n).any(|w| {
-        w.iter()
-            .zip(needle_lower_ascii.iter())
-            .all(|(&b, &t)| b.to_ascii_lowercase() == t)
-    }) {
-        return true;
-    }
-    haystack.windows(n * 2).any(|w| {
-        needle_lower_ascii
-            .iter()
-            .enumerate()
-            .all(|(i, &t)| w[2 * i + 1] == 0 && w[2 * i].to_ascii_lowercase() == t)
-    })
-}
-
-pub fn lnk_bytes_need_cdp_patch(file_name: &str, bytes: &[u8]) -> bool {
-    if file_name.eq_ignore_ascii_case("antigravitycustomtheme.lnk")
-        || bytes_contains_ascii_or_utf16le_ci(bytes, b"agy-theme")
-    {
-        return false;
-    }
-    if bytes_contains_ascii_or_utf16le_ci(bytes, b"--remote-debugging-port") {
-        return false;
-    }
-    bytes_contains_ascii_or_utf16le_ci(bytes, b"antigravity.exe")
-        || file_name.eq_ignore_ascii_case("antigravity.lnk")
-}
-
-struct LnkWalkCtx<'a> {
-    stamp_cache: &'a mut HashMap<PathBuf, (SystemTime, u64)>,
-    force_rescan: bool,
-    seen_paths: HashSet<PathBuf>,
-    out: Vec<PathBuf>,
-}
-
-fn walk_lnk_dir(dir: &Path, depth: usize, max_depth: usize, ctx: &mut LnkWalkCtx<'_>) {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let Ok(ft) = entry.file_type() else {
-            continue;
-        };
-        if ft.is_symlink() {
-            continue;
-        }
-        let path = entry.path();
-        if ft.is_dir() {
-            if depth < max_depth {
-                walk_lnk_dir(&path, depth + 1, max_depth, ctx);
-            }
-            continue;
-        }
-        if !ft.is_file() {
-            continue;
-        }
-        let is_lnk = path
-            .extension()
-            .and_then(|e| e.to_str())
-            .map(|e| e.eq_ignore_ascii_case("lnk"))
-            .unwrap_or(false);
-        if !is_lnk {
-            continue;
-        }
-        let Ok(meta) = fs::metadata(&path) else {
-            continue;
-        };
-        let len = meta.len();
-        if len == 0 || len > 256 * 1024 {
-            continue;
-        }
-        let Ok(modified) = meta.modified() else {
-            continue;
-        };
-        if !ctx.force_rescan && ctx.stamp_cache.get(&path) == Some(&(modified, len)) {
-            continue;
-        }
-        let Ok(bytes) = fs::read(&path) else {
-            continue;
-        };
-        ctx.stamp_cache.insert(path.clone(), (modified, len));
-        let file_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-        if lnk_bytes_need_cdp_patch(file_name, &bytes) && ctx.seen_paths.insert(path.clone()) {
-            ctx.out.push(path);
-        }
-    }
-}
-
-pub fn collect_unpatched_lnk_files(
-    dirs_with_depth: &[(PathBuf, usize)],
-    stamp_cache: &mut HashMap<PathBuf, (SystemTime, u64)>,
-    force_rescan: bool,
-) -> Vec<PathBuf> {
-    if !force_rescan && stamp_cache.len() > 512 {
-        stamp_cache.retain(|p, _| p.is_file());
-    }
-
-    let mut ctx = LnkWalkCtx {
-        stamp_cache,
-        force_rescan,
-        seen_paths: HashSet::new(),
-        out: Vec::new(),
-    };
-
-    for (dir, max_depth) in dirs_with_depth {
-        if dir.is_dir() {
-            walk_lnk_dir(dir, 0, *max_depth, &mut ctx);
-        }
-    }
-
-    ctx.out
-}
-
-#[cfg(windows)]
-fn windows_user_shortcut_dirs() -> Vec<(PathBuf, usize)> {
-    let mut raw: Vec<(PathBuf, usize)> = Vec::new();
-    if let Some(profile) = std::env::var_os("USERPROFILE").filter(|v| !v.is_empty()) {
-        raw.push((PathBuf::from(profile).join("Desktop"), 1));
-    }
-    for var in ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"] {
-        if let Some(od) = std::env::var_os(var).filter(|v| !v.is_empty()) {
-            raw.push((PathBuf::from(od).join("Desktop"), 1));
-        }
-    }
-    if let Some(appdata) = std::env::var_os("APPDATA").filter(|v| !v.is_empty()) {
-        let ms = PathBuf::from(appdata).join("Microsoft");
-        let programs = ms.join("Windows").join("Start Menu").join("Programs");
-        raw.push((programs.join("Startup"), 2));
-        raw.push((programs, 3));
-        raw.push((ms.join("Internet Explorer").join("Quick Launch"), 3));
-    }
-
-    let mut seen = HashSet::new();
-    let mut out = Vec::new();
-    for (dir, depth) in raw {
-        if dir.is_dir() {
-            let key = dir.to_string_lossy().to_ascii_lowercase();
-            if seen.insert(key) {
-                out.push((dir, depth));
-            }
-        }
-    }
-    out
-}
-
-#[cfg(windows)]
-fn patch_windows_shortcut_files(targets: &[PathBuf]) -> Result<Vec<String>> {
-    use std::os::windows::process::CommandExt;
-    use std::process::Command;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-
-    if targets.is_empty() {
-        return Ok(Vec::new());
-    }
-
-    let array_literal = targets
-        .iter()
-        .map(|p| ps_single_quote(&p.to_string_lossy()))
-        .collect::<Vec<_>>()
-        .join(", ");
-
-    let ps_script = format!(
-        r#"
-$ErrorActionPreference = 'SilentlyContinue'
-$WshShell = New-Object -ComObject WScript.Shell
-$TargetPaths = @({array_literal})
-foreach ($P in $TargetPaths) {{
-    if (-not (Test-Path -LiteralPath $P)) {{ continue }}
-    try {{
-        $Sc = $WshShell.CreateShortcut($P)
-        $ScTarget = [string]$Sc.TargetPath
-        $CurArgs = [string]$Sc.Arguments
-        if ($ScTarget -imatch '\\Antigravity\.exe$') {{
-            if ($CurArgs -notmatch '--remote-debugging-port') {{
-                $Sc.Arguments = ("$CurArgs --remote-debugging-port=0").Trim()
-                $Sc.Save()
-                Write-Output $P
-            }}
-        }} elseif ($ScTarget -imatch '\\Update\.exe$' -and $CurArgs -imatch 'Antigravity\.exe') {{
-            if ($CurArgs -notmatch '--remote-debugging-port') {{
-                $Sc.Arguments = ("$CurArgs " + '--process-start-args="--remote-debugging-port=0"').Trim()
-                $Sc.Save()
-                Write-Output $P
-            }}
-        }}
-    }} catch {{}}
-}}
-"#
-    );
-
-    let output = Command::new("powershell.exe")
-        .args([
-            "-NoProfile",
-            "-NonInteractive",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-Command",
-            &ps_script,
-        ])
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()?;
-
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(format!("Shortcut healer failed: {}", stderr.trim()).into());
-    }
-
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    Ok(stdout
-        .lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty())
-        .map(ToString::to_string)
-        .collect())
-}
-
-#[cfg(windows)]
-pub fn heal_shortcuts_if_needed(
-    stamp_cache: &mut HashMap<PathBuf, (SystemTime, u64)>,
-    force_rescan: bool,
-) -> Vec<String> {
-    let dirs = windows_user_shortcut_dirs();
-    let candidates = collect_unpatched_lnk_files(&dirs, stamp_cache, force_rescan);
-    if candidates.is_empty() {
-        return Vec::new();
-    }
-    let patched = patch_windows_shortcut_files(&candidates).unwrap_or_default();
-    for path in &candidates {
-        if let Ok(meta) = fs::metadata(path) {
-            if let Ok(modified) = meta.modified() {
-                stamp_cache.insert(path.clone(), (modified, meta.len()));
-            }
-        }
-    }
-    patched
-}
-
-#[cfg(not(windows))]
-pub fn heal_shortcuts_if_needed(
-    stamp_cache: &mut HashMap<PathBuf, (SystemTime, u64)>,
-    force_rescan: bool,
-) -> Vec<String> {
-    let _ = (stamp_cache, force_rescan);
-    Vec::new()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::sync::atomic::{AtomicU64, Ordering};
-    use std::time::UNIX_EPOCH;
-
-    static TEST_SEQ: AtomicU64 = AtomicU64::new(1);
-
-    struct TempDirGuard {
-        path: PathBuf,
-    }
-
-    impl TempDirGuard {
-        fn new(prefix: &str) -> Self {
-            let ns = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_nanos();
-            let seq = TEST_SEQ.fetch_add(1, Ordering::Relaxed);
-            let path = std::env::temp_dir().join(format!("{prefix}_{ns}_{seq}"));
-            fs::create_dir_all(&path).expect("create temp test dir");
-            Self { path }
-        }
-    }
-
-    impl Drop for TempDirGuard {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.path);
-        }
-    }
-
-    fn utf16le_bytes(s: &str) -> Vec<u8> {
-        s.encode_utf16().flat_map(|u| u.to_le_bytes()).collect()
-    }
-
-    #[test]
-    fn matches_ascii_and_utf16le_case_insensitively() {
-        assert!(bytes_contains_ascii_or_utf16le_ci(
-            br"C:\Users\Demo\Programs\Antigravity\Antigravity.exe",
-            b"antigravity.exe"
-        ));
-
-        let even_u16 = utf16le_bytes(r"C:\Apps\ANTIGRAVITY.EXE");
-        assert!(bytes_contains_ascii_or_utf16le_ci(
-            &even_u16,
-            b"antigravity.exe"
-        ));
-
-        let mut odd_u16 = vec![0x4Cu8];
-        odd_u16.extend_from_slice(&utf16le_bytes("--Remote-Debugging-Port=0"));
-        assert!(bytes_contains_ascii_or_utf16le_ci(
-            &odd_u16,
-            b"--remote-debugging-port"
-        ));
-
-        assert!(!bytes_contains_ascii_or_utf16le_ci(
-            &utf16le_bytes(r"C:\Windows\notepad.exe"),
-            b"antigravity.exe"
-        ));
-    }
-
-    #[test]
-    fn filters_lnk_bytes_requiring_cdp_patch() {
-        let direct_unpatched = utf16le_bytes(r"C:\Users\u\AppData\Local\Programs\Antigravity\Antigravity.exe");
-        assert!(lnk_bytes_need_cdp_patch("Antigravity.lnk", &direct_unpatched));
-
-        let mut direct_patched = direct_unpatched.clone();
-        direct_patched.extend_from_slice(&utf16le_bytes(" --remote-debugging-port=0"));
-        assert!(!lnk_bytes_need_cdp_patch("Antigravity.lnk", &direct_patched));
-
-        let squirrel_unpatched = [
-            br"C:\Users\u\AppData\Local\antigravity\Update.exe".as_slice(),
-            br#" --processStart "Antigravity.exe""#.as_slice(),
-        ]
-        .concat();
-        assert!(lnk_bytes_need_cdp_patch("MyApp.lnk", &squirrel_unpatched));
-
-        let squirrel_patched = [
-            squirrel_unpatched.as_slice(),
-            br#" --process-start-args="--remote-debugging-port=0""#.as_slice(),
-        ]
-        .concat();
-        assert!(!lnk_bytes_need_cdp_patch("MyApp.lnk", &squirrel_patched));
-
-        assert!(!lnk_bytes_need_cdp_patch(
-            "AntigravityCustomTheme.lnk",
-            &direct_unpatched
-        ));
-        assert!(!lnk_bytes_need_cdp_patch(
-            "Daemon.lnk",
-            br"C:\AntigrUI\target\release\agy-theme-daemon.exe"
-        ));
-        assert!(!lnk_bytes_need_cdp_patch(
-            "Notepad.lnk",
-            br"C:\Windows\System32\notepad.exe"
-        ));
-    }
-
-    #[test]
-    fn collects_unpatched_lnk_files_with_depth_limit_and_cache() {
-        let tmp = TempDirGuard::new("agy_lnk_scan");
-        let desktop = tmp.path.join("Desktop");
-        let nested = desktop.join("Sub");
-        let too_deep = nested.join("Deep");
-        fs::create_dir_all(&too_deep).unwrap();
-
-        let unpatched_bytes = utf16le_bytes(r"C:\Apps\Antigravity\Antigravity.exe");
-        let mut patched_bytes = unpatched_bytes.clone();
-        patched_bytes.extend_from_slice(&utf16le_bytes(" --remote-debugging-port=0"));
-
-        let lnk_top = desktop.join("Antigravity.lnk");
-        let lnk_sub = nested.join("AGY.lnk");
-        let lnk_deep = too_deep.join("IgnoredDeep.lnk");
-        let lnk_daemon = desktop.join("AntigravityCustomTheme.lnk");
-        let lnk_other = desktop.join("Browser.lnk");
-
-        fs::write(&lnk_top, &unpatched_bytes).unwrap();
-        fs::write(&lnk_sub, &patched_bytes).unwrap();
-        fs::write(&lnk_deep, &unpatched_bytes).unwrap();
-        fs::write(&lnk_daemon, &unpatched_bytes).unwrap();
-        fs::write(&lnk_other, br"C:\Program Files\Other\app.exe").unwrap();
-
-        let dirs = vec![(desktop.clone(), 1usize)];
-        let mut cache = HashMap::new();
-
-        // Pass 1: finds unpatched lnk_top, skips patched lnk_sub, deep lnk_deep, daemon, and unrelated lnk_other.
-        let found1 = collect_unpatched_lnk_files(&dirs, &mut cache, false);
-        assert_eq!(found1, vec![lnk_top.clone()]);
-
-        // Pass 2 (cache hit): returns empty even without modifying file, preventing retry loops.
-        let found2 = collect_unpatched_lnk_files(&dirs, &mut cache, false);
-        assert!(found2.is_empty());
-
-        // Simulated updater overwrites patched lnk_sub with an unpatched shortcut.
-        fs::write(&lnk_sub, &unpatched_bytes).unwrap();
-        let found3 = collect_unpatched_lnk_files(&dirs, &mut cache, false);
-        assert_eq!(found3, vec![lnk_sub.clone()]);
-
-        // Force rescan detects both unpatched lnk_top and lnk_sub despite cache.
-        let found4 = collect_unpatched_lnk_files(&dirs, &mut cache, true);
-        let found4_set: HashSet<PathBuf> = found4.into_iter().collect();
-        assert_eq!(found4_set, HashSet::from([lnk_top, lnk_sub]));
     }
 }

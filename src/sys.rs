@@ -188,110 +188,6 @@ pub fn trim_working_set() {
 #[cfg(not(windows))]
 pub fn trim_working_set() {}
 
-pub fn utf16_path_is_antigravity_exe(units: &[u16]) -> bool {
-    let mut end = units.len();
-    while end > 0 && units[end - 1] == 0 {
-        end -= 1;
-    }
-    let trimmed = &units[..end];
-    let start = trimmed
-        .iter()
-        .rposition(|&c| c == b'\\' as u16 || c == b'/' as u16)
-        .map(|i| i + 1)
-        .unwrap_or(0);
-    let base = &trimmed[start..];
-    const TARGET: &[u8] = b"antigravity.exe";
-    base.len() == TARGET.len()
-        && base
-            .iter()
-            .zip(TARGET.iter())
-            .all(|(&u, &t)| u <= 0x7f && (u as u8).to_ascii_lowercase() == t)
-}
-
-#[cfg(windows)]
-pub fn find_antigravity_pids() -> Vec<u32> {
-    use windows_sys::Win32::Foundation::CloseHandle;
-    use windows_sys::Win32::System::ProcessStatus::K32EnumProcesses;
-    use windows_sys::Win32::System::Threading::{
-        OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION,
-    };
-
-    let mut pids = [0u32; 2048];
-    let mut needed: u32 = 0;
-    let ok = unsafe {
-        K32EnumProcesses(
-            pids.as_mut_ptr(),
-            std::mem::size_of_val(&pids) as u32,
-            &mut needed,
-        )
-    };
-    if ok == 0 {
-        return Vec::new();
-    }
-
-    let count = (needed as usize / std::mem::size_of::<u32>()).min(pids.len());
-    let mut matched = Vec::new();
-    let mut name_buf = [0u16; 520];
-
-    for &pid in &pids[..count] {
-        if pid == 0 {
-            continue;
-        }
-        unsafe {
-            let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
-            if handle.is_null() {
-                continue;
-            }
-            let mut len = name_buf.len() as u32;
-            let q_ok = QueryFullProcessImageNameW(handle, 0, name_buf.as_mut_ptr(), &mut len);
-            CloseHandle(handle);
-            let actual_len = (len as usize).min(name_buf.len());
-            if q_ok != 0 && utf16_path_is_antigravity_exe(&name_buf[..actual_len]) {
-                matched.push(pid);
-            }
-        }
-    }
-
-    matched.sort_unstable();
-    matched.dedup();
-    matched
-}
-
-#[cfg(target_os = "linux")]
-pub fn find_antigravity_pids() -> Vec<u32> {
-    let Ok(entries) = std::fs::read_dir("/proc") else {
-        return Vec::new();
-    };
-    let mut matched = Vec::new();
-    for entry in entries.flatten() {
-        let name = entry.file_name();
-        let Some(name_str) = name.to_str() else {
-            continue;
-        };
-        let Ok(pid) = name_str.parse::<u32>() else {
-            continue;
-        };
-        if pid == 0 {
-            continue;
-        }
-        let Ok(comm) = std::fs::read_to_string(entry.path().join("comm")) else {
-            continue;
-        };
-        let lower = comm.trim().to_ascii_lowercase();
-        if lower == "antigravity" && !lower.contains("agy-theme") {
-            matched.push(pid);
-        }
-    }
-    matched.sort_unstable();
-    matched.dedup();
-    matched
-}
-
-#[cfg(all(not(windows), not(target_os = "linux")))]
-pub fn find_antigravity_pids() -> Vec<u32> {
-    Vec::new()
-}
-
 pub fn spawn_detached(exe: &Path, args: &[&str], workdir: &Path) -> Result<u32> {
     #[cfg(windows)]
     {
@@ -359,10 +255,6 @@ pub fn spawn_detached(exe: &Path, args: &[&str], workdir: &Path) -> Result<u32> 
 mod tests {
     use super::*;
 
-    fn to_u16(s: &str) -> Vec<u16> {
-        s.encode_utf16().collect()
-    }
-
     #[test]
     fn self_pid_and_memory_stats() {
         let pid = std::process::id();
@@ -371,29 +263,5 @@ mod tests {
         let mem = process_memory_stats(pid).expect("memory stats for current process");
         assert!(mem.working_set_kb > 0);
         trim_working_set();
-    }
-
-    #[test]
-    fn detects_antigravity_exe_utf16_paths() {
-        assert!(utf16_path_is_antigravity_exe(&to_u16(
-            r"C:\Users\demo\AppData\Local\Programs\Antigravity\Antigravity.exe"
-        )));
-        assert!(utf16_path_is_antigravity_exe(&to_u16(
-            "D:/Apps/ANTIGRAVITY.EXE\u{0}\u{0}"
-        )));
-        assert!(utf16_path_is_antigravity_exe(&to_u16("antigravity.exe")));
-
-        assert!(!utf16_path_is_antigravity_exe(&to_u16(
-            r"C:\AntigrUI\target\release\agy-theme-daemon.exe"
-        )));
-        assert!(!utf16_path_is_antigravity_exe(&to_u16(
-            r"C:\Apps\AntigravityHelper.exe"
-        )));
-        assert!(!utf16_path_is_antigravity_exe(&to_u16(
-            r"C:\Windows\notepad.exe"
-        )));
-        assert!(!utf16_path_is_antigravity_exe(&[]));
-
-        let _ = find_antigravity_pids();
     }
 }
