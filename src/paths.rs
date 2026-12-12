@@ -134,7 +134,8 @@ pub fn resolve_port_file() -> PathBuf {
     let candidates = default_port_file_candidates();
     candidates
         .iter()
-        .find(|p| p.is_file())
+        .filter(|p| p.is_file())
+        .max_by_key(|p| fs::metadata(p).and_then(|m| m.modified()).ok())
         .cloned()
         .unwrap_or_else(|| {
             candidates

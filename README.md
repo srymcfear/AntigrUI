@@ -223,6 +223,9 @@ Hệ thống tách thành hai lớp độc lập:
   Mở **Custom theme** ở sidebar trái → bấm nút **Reset** một lần để xóa cache `localStorage` cũ và áp dụng ngay `Jinx Live` + `jinx-bg.mp4`.
 - **Chưa thấy video `jinx-bg.mp4` chạy:**
   Kiểm tra đúng đường dẫn `themes\assets\jinx-bg.mp4` (đúng tên viết thường, định dạng H.264 `.mp4`/`.webm`), sau đó tải lại cửa sổ Antigravity hoặc chọn lại trong tab **Video động** của Theme Studio.
+- **Mất giao diện ngay sau khi Antigravity vừa cập nhật phiên bản mới:**
+  - Daemon chạy ngầm sẽ tự động vá lại cờ `--remote-debugging-port=0` trên các shortcut (Desktop / Start Menu / Taskbar) trong vòng vài giây mà không can thiệp vào tệp cài đặt gốc của Antigravity và không cần chạy lại `install`.
+  - Riêng ở lần tự khởi động lại đầu tiên ngay lúc trình updater gọi thẳng `Antigravity.exe` (không đi qua shortcut), bạn chỉ cần **đóng hẳn Antigravity** (cả dưới khay hệ thống) rồi mở lại 1 lần từ shortcut Desktop/Start Menu là giao diện tự khôi phục.
 - **Xung đột cổng `47821`:**
   Đặt biến môi trường `AGY_MEDIA_PORT=47822` trước khi chạy `agy-theme start`.
 

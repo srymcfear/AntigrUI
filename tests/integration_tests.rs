@@ -626,3 +626,34 @@ fn cli_status_isolated_root_reports_stopped() {
         "Expected stopped daemon status, got:\n{text}"
     );
 }
+
+#[test]
+fn cli_status_with_stale_port_file_reports_inactive() {
+    let tmp = TempDirGuard::new("agy_int_stale_port");
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind ephemeral port");
+    let closed_port = listener.local_addr().unwrap().port();
+    drop(listener);
+
+    let port_file = tmp.path().join("DevToolsActivePort");
+    fs::write(&port_file, format!("{closed_port}\nstale-cdp-token\n"))
+        .expect("write stale DevToolsActivePort");
+
+    let status_out = Command::new(agy_theme_bin())
+        .arg("--root")
+        .arg(tmp.path())
+        .arg("status")
+        .env("AGY_PORT_FILE", &port_file)
+        .output()
+        .expect("run agy-theme status with stale port file");
+    assert!(status_out.status.success());
+
+    let text = String::from_utf8_lossy(&status_out.stdout);
+    assert!(
+        !text.contains(&format!("CDP port {closed_port} active")),
+        "Stale CDP port must never be reported as active, got:\n{text}"
+    );
+    assert!(
+        text.contains("inactive") || text.contains("without active CDP"),
+        "Expected inactive or without active CDP status, got:\n{text}"
+    );
+}

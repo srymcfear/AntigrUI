@@ -1,16 +1,17 @@
 use crate::builder::{build_payload, BuildOptions};
 use crate::cdp::{connect_ws, fetch_targets, filter_antigravity_pages, CdpTarget};
 use crate::config::{append_log, read_config, save_config_merge};
+use crate::installer::heal_shortcuts_if_needed;
 use crate::media::{scan_user_media, Md5Cache, MediaServer};
 use crate::paths::{read_port_info, resolve_port_file, AppPaths};
-use crate::sys::{is_pid_alive, register_shutdown_flag, trim_working_set};
+use crate::sys::{find_antigravity_pids, is_pid_alive, register_shutdown_flag, trim_working_set};
 use crate::ws::{WsClient, WsEvent};
 use crate::Result;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::env;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::sync::{Arc, Mutex};
@@ -514,6 +515,12 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
     );
 
     let mut last_port: Option<u16> = None;
+    let mut cdp_connected = false;
+    let mut shortcut_stamps: HashMap<PathBuf, (SystemTime, u64)> = HashMap::new();
+    let mut last_shortcut_scan = Instant::now() - Duration::from_secs(30);
+    let mut post_exit_heal_deadlines: Vec<Instant> = Vec::new();
+    let mut unattached_agy_seen_since: Option<(Vec<u32>, Instant)> = None;
+    let mut handled_unattached_pids: Vec<u32> = Vec::new();
     let mut last_payload_stamp = file_stamp(&paths.payload_js);
     let mut last_themes_stamp = file_stamp(&paths.themes_json);
     let mut last_engine_stamp = file_stamp(&paths.engine_js);
@@ -587,46 +594,113 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
 
         if last_scan.elapsed() >= Duration::from_millis(1500) {
             last_scan = Instant::now();
-            if let Some(info) = read_port_info() {
+            let live_cdp = read_port_info().and_then(|info| {
+                fetch_targets(info.port, Duration::from_millis(1200))
+                    .ok()
+                    .map(|targets| (info, targets))
+            });
+
+            if let Some((info, targets)) = live_cdp {
                 if last_port.is_some() && last_port != Some(info.port) {
                     close_all_sessions(&sessions);
                 }
                 last_port = Some(info.port);
+                cdp_connected = true;
+                post_exit_heal_deadlines.clear();
+                unattached_agy_seen_since = None;
+                handled_unattached_pids.clear();
 
-                if let Ok(targets) = fetch_targets(info.port, Duration::from_millis(1800)) {
-                    let pages = filter_antigravity_pages(targets);
-                    let live_ids: HashSet<String> = pages.iter().map(|p| p.id.clone()).collect();
+                let pages = filter_antigravity_pages(targets);
+                let live_ids: HashSet<String> = pages.iter().map(|p| p.id.clone()).collect();
 
-                    {
-                        let mut map = sessions.lock().unwrap_or_else(|e| e.into_inner());
-                        let stale_ids: Vec<String> = map
-                            .keys()
-                            .filter(|id| !live_ids.contains(*id))
-                            .cloned()
-                            .collect();
-                        for id in stale_ids {
-                            if let Some(tx) = map.remove(&id) {
-                                let _ = tx.send(SessionCmd::Close);
-                            }
+                {
+                    let mut map = sessions.lock().unwrap_or_else(|e| e.into_inner());
+                    let stale_ids: Vec<String> = map
+                        .keys()
+                        .filter(|id| !live_ids.contains(*id))
+                        .cloned()
+                        .collect();
+                    for id in stale_ids {
+                        if let Some(tx) = map.remove(&id) {
+                            let _ = tx.send(SessionCmd::Close);
                         }
                     }
+                }
 
-                    for page in pages {
-                        spawn_session(
-                            page,
-                            Arc::clone(&paths),
-                            Arc::clone(&md5_cache),
-                            media_port,
-                            Arc::clone(&media_token),
-                            Arc::clone(&sessions),
-                            Arc::clone(&missing_logged),
-                            opts.echo_stdout,
-                        );
+                for page in pages {
+                    spawn_session(
+                        page,
+                        Arc::clone(&paths),
+                        Arc::clone(&md5_cache),
+                        media_port,
+                        Arc::clone(&media_token),
+                        Arc::clone(&sessions),
+                        Arc::clone(&missing_logged),
+                        opts.echo_stdout,
+                    );
+                }
+            } else {
+                if cdp_connected {
+                    cdp_connected = false;
+                    close_all_sessions(&sessions);
+                    last_port = None;
+                    trim_working_set();
+                    let now = Instant::now();
+                    post_exit_heal_deadlines =
+                        vec![now + Duration::from_secs(3), now + Duration::from_secs(10)];
+                }
+
+                let agy_pids = find_antigravity_pids();
+                if agy_pids.is_empty() {
+                    unattached_agy_seen_since = None;
+                    handled_unattached_pids.clear();
+                } else if agy_pids != handled_unattached_pids {
+                    match &unattached_agy_seen_since {
+                        Some((prev_pids, since)) if *prev_pids == agy_pids => {
+                            if since.elapsed() >= Duration::from_secs(6) {
+                                let patched = heal_shortcuts_if_needed(&mut shortcut_stamps, true);
+                                append_log(
+                                    &paths.log_file,
+                                    &format!(
+                                        "Detected running Antigravity (PID {:?}) without active CDP port (likely relaunched directly by updater); healed {} shortcut(s). Reopen Antigravity from shortcut to restore custom theme.",
+                                        agy_pids,
+                                        patched.len()
+                                    ),
+                                    opts.echo_stdout,
+                                );
+                                if !patched.is_empty() {
+                                    trim_working_set();
+                                }
+                                handled_unattached_pids = agy_pids;
+                                unattached_agy_seen_since = None;
+                            }
+                        }
+                        _ => {
+                            unattached_agy_seen_since = Some((agy_pids, Instant::now()));
+                        }
                     }
                 }
-            } else if last_port.is_some() {
-                close_all_sessions(&sessions);
-                last_port = None;
+            }
+        }
+
+        let now = Instant::now();
+        let had_due_deadline = post_exit_heal_deadlines.iter().any(|&d| now >= d);
+        if had_due_deadline {
+            post_exit_heal_deadlines.retain(|&d| now < d);
+        }
+        if had_due_deadline || last_shortcut_scan.elapsed() >= Duration::from_secs(15) {
+            last_shortcut_scan = now;
+            let patched = heal_shortcuts_if_needed(&mut shortcut_stamps, false);
+            if !patched.is_empty() {
+                append_log(
+                    &paths.log_file,
+                    &format!(
+                        "Auto-healed CDP flag on {} shortcut(s): {}",
+                        patched.len(),
+                        patched.join(", ")
+                    ),
+                    opts.echo_stdout,
+                );
                 trim_working_set();
             }
         }
